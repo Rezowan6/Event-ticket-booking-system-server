@@ -83,3 +83,73 @@ describe('Event validation - Phase 7', () => {
     expect(result.success).toBe(false);
   });
 });
+
+
+describe('Public event list query validation - Phase 9', () => {
+  it('applies safe defaults for public event discovery', () => {
+    const result = (awaitable => awaitable) ;
+    const parsed = publicEventListQuerySchema.safeParse({});
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toMatchObject({
+        availableOnly: false,
+        sortBy: 'startsAt',
+        sortOrder: 'asc',
+        page: 1,
+        pageSize: 12,
+      });
+    }
+  });
+
+  it('normalizes category and accepts supported filters', () => {
+    const parsed = publicEventListQuerySchema.safeParse({
+      search: '  tech  ',
+      city: 'Dhaka',
+      category: ' CONFERENCE ',
+      from: '2027-01-01T00:00:00+06:00',
+      to: '2027-01-31T23:59:59+06:00',
+      availableOnly: 'true',
+      sortBy: 'title',
+      sortOrder: 'desc',
+      page: '2',
+      pageSize: '20',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toMatchObject({
+        search: 'tech',
+        category: 'conference',
+        availableOnly: true,
+        sortBy: 'title',
+        sortOrder: 'desc',
+        page: 2,
+        pageSize: 20,
+      });
+    }
+  });
+
+  it('rejects unsupported category, sort field and sort order', () => {
+    expect(publicEventListQuerySchema.safeParse({ category: 'unknown' }).success).toBe(false);
+    expect(publicEventListQuerySchema.safeParse({ sortBy: 'organizerId' }).success).toBe(false);
+    expect(publicEventListQuerySchema.safeParse({ sortOrder: 'random' }).success).toBe(false);
+  });
+
+  it('rejects invalid dates and reversed date ranges', () => {
+    expect(publicEventListQuerySchema.safeParse({ from: 'not-a-date' }).success).toBe(false);
+    expect(publicEventListQuerySchema.safeParse({
+      from: '2027-02-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    }).success).toBe(false);
+  });
+
+  it('rejects excessive pagination and unknown query fields', () => {
+    expect(publicEventListQuerySchema.safeParse({ pageSize: '51' }).success).toBe(false);
+    expect(publicEventListQuerySchema.safeParse({ sort: 'price' }).success).toBe(false);
+  });
+
+  it('does not coerce the string false into true for availableOnly', () => {
+    const parsed = publicEventListQuerySchema.safeParse({ availableOnly: 'false' });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.availableOnly).toBe(false);
+  });
+});
