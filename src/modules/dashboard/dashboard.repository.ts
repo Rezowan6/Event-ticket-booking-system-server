@@ -60,9 +60,13 @@ export class DashboardRepository {
     return {
       role: 'ATTENDEE' as const,
       totalBookings,
-      bookingStatuses: Object.fromEntries(bookingStatuses.map((item) => [item.status, item._count._all])),
+      bookingStatuses: Object.fromEntries(
+        bookingStatuses.map((item) => [item.status, item._count._all]),
+      ),
       upcomingActiveTickets: upcomingTickets,
-      paymentStatuses: Object.fromEntries(paymentStatuses.map((item) => [item.status, item._count._all])),
+      paymentStatuses: Object.fromEntries(
+        paymentStatuses.map((item) => [item.status, item._count._all]),
+      ),
       recentBookings,
     };
   }
@@ -77,7 +81,15 @@ export class DashboardRepository {
       booking: { is: bookingEventWhere },
     };
 
-    const [eventStatuses, soldTickets, pendingBookings, confirmedBookings, revenueByCurrency, upcomingEvents, recentBookings] =
+    const [
+      eventStatuses,
+      soldTickets,
+      pendingBookings,
+      confirmedBookings,
+      revenueByCurrency,
+      upcomingEvents,
+      recentBookings,
+    ] =
       await prisma.$transaction([
         prisma.event.groupBy({
           by: ['status'],
@@ -133,7 +145,9 @@ export class DashboardRepository {
 
     return {
       role: 'ORGANIZER' as const,
-      eventStatuses: Object.fromEntries(eventStatuses.map((item) => [item.status, item._count._all])),
+      eventStatuses: Object.fromEntries(
+        eventStatuses.map((item) => [item.status, item._count._all]),
+      ),
       totalSoldTickets: soldTickets._sum.soldQuantity ?? 0,
       pendingPaymentBookings: pendingBookings,
       confirmedBookings,
@@ -148,7 +162,17 @@ export class DashboardRepository {
   }
 
   async getAdminDashboard() {
-    const [totalUsers, activeUsers, blockedUsers, usersByRole, eventStatuses, bookingStatuses, paymentSummary, recentPayments, recentActions] =
+    const [
+      totalUsers,
+      activeUsers,
+      blockedUsers,
+      usersByRole,
+      eventStatuses,
+      bookingStatuses,
+      paymentSummary,
+      recentPayments,
+      recentActions,
+    ] =
       await prisma.$transaction([
         prisma.user.count(),
         prisma.user.count({ where: { status: 'ACTIVE' } }),
@@ -205,7 +229,11 @@ export class DashboardRepository {
         refundPendingAmount: 0,
       };
       const amount = item._sum.amount ?? 0;
-      if (item.status === 'SUCCEEDED' || item.status === 'REFUND_PENDING' || item.status === 'REFUNDED') {
+      if (
+        item.status === 'SUCCEEDED' ||
+        item.status === 'REFUND_PENDING' ||
+        item.status === 'REFUNDED'
+      ) {
         totals.grossCapturedAmount += amount;
       }
       if (item.status === 'REFUNDED') totals.refundedAmount += amount;
@@ -222,7 +250,9 @@ export class DashboardRepository {
         byRole: Object.fromEntries(usersByRole.map((item) => [item.role, item._count._all])),
       },
       eventStatuses: Object.fromEntries(eventStatuses.map((item) => [item.status, item._count._all])),
-      bookingStatuses: Object.fromEntries(bookingStatuses.map((item) => [item.status, item._count._all])),
+      bookingStatuses: Object.fromEntries(
+        bookingStatuses.map((item) => [item.status, item._count._all]),
+      ),
       paymentSummaryByStatusAndCurrency: paymentSummary.map((item) => ({
         status: item.status,
         currency: item.currency,
