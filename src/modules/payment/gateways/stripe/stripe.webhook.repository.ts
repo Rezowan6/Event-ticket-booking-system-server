@@ -214,7 +214,11 @@ export class StripeWebhookRepository {
       return this.failPendingBooking(tx, payment, now, 'Stripe asynchronous payment failed');
     }
 
-    if (session.payment_status !== 'paid') {
+    const paymentSettled =
+      session.payment_status === 'paid' ||
+      (session.payment_status === 'no_payment_required' && payment.amount === 0);
+
+    if (!paymentSettled) {
       return 'AWAITING_ASYNC_PAYMENT';
     }
 
