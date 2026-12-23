@@ -5,26 +5,35 @@ import type { TicketListQuery } from './ticket.interface.js';
 import { ticketRepository } from './ticket.repository.js';
 
 export class TicketService {
-  listMyTickets(ownerId: string, query: TicketListQuery) {
-    return ticketRepository.listMine(ownerId, query);
+  async listMyTickets(ownerId: string, query: TicketListQuery) {
+    const result = await ticketRepository.listMine(ownerId, query);
+    return {
+      ...result,
+      data: result.data.map(({ ticketCode, ...ticket }) => ({
+        ...ticket,
+        qrPayload:
+          ticket.status === 'ACTIVE' &&
+          ticket.bookingItem.booking.status === 'CONFIRMED' &&
+          ticket.bookingItem.booking.payments.length > 0
+            ? ticketCode
+            : null,
+      })),
+    };
   }
 
   async getMyTicket(ticketId: string, ownerId: string) {
     const ticket = await ticketRepository.findMine(ticketId, ownerId);
     if (!ticket) throw ApiError.notFound('Ticket not found');
 
-    const latestPayment = ticket.bookingItem.booking.payments[0];
-    if (
-      ticket.bookingItem.booking.status !== 'CONFIRMED' ||
-      latestPayment?.status !== 'SUCCEEDED' ||
-      ticket.status === 'CANCELLED'
-    ) {
-      throw ApiError.notFound('Ticket not found');
-    }
-
+    const { ticketCode, ...publicTicket } = ticket;
     return {
-      ...ticket,
-      qrPayload: ticket.ticketCode,
+      ...publicTicket,
+      qrPayload:
+        ticket.status === 'ACTIVE' &&
+        ticket.bookingItem.booking.status === 'CONFIRMED' &&
+        ticket.bookingItem.booking.payments.length > 0
+          ? ticketCode
+          : null,
     };
   }
 
