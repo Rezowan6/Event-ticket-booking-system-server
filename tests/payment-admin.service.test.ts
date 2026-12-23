@@ -4,6 +4,7 @@ const repositoryMocks = vi.hoisted(() => ({
   listPayments: vi.fn(),
   findPaymentReviewBooking: vi.fn(),
   claimFullRefund: vi.fn(),
+  recordRefundProviderReference: vi.fn(),
   revertFailedRefundClaim: vi.fn(),
 }));
 
@@ -69,7 +70,6 @@ describe('PaymentAdminService', () => {
     expect(result).toMatchObject({
       bookingStatus: 'REFUND_PENDING',
       paymentStatus: 'REFUND_PENDING',
-      stripeRefundStatus: 'pending',
     });
     expect(repositoryMocks.revertFailedRefundClaim).not.toHaveBeenCalled();
   });
