@@ -163,54 +163,54 @@ export class PaymentRepository {
       return await prisma.$transaction(
         async (tx) => {
           const currentPayment = await tx.payment.findUnique({
-          where: { id: input.paymentId },
-          select: {
-            status: true,
-            stripeCheckoutSessionId: true,
-            checkoutCreationStartedAt: true,
-            checkoutExpiresAt: true,
-            checkoutSuccessUrl: true,
-            checkoutCancelUrl: true,
-          },
-        });
+            where: { id: input.paymentId },
+            select: {
+              status: true,
+              stripeCheckoutSessionId: true,
+              checkoutCreationStartedAt: true,
+              checkoutExpiresAt: true,
+              checkoutSuccessUrl: true,
+              checkoutCancelUrl: true,
+            },
+          });
 
-        if (
-          !currentPayment ||
-          currentPayment.status !== 'PENDING' ||
-          currentPayment.stripeCheckoutSessionId
-        ) {
-          return null;
-        }
+          if (
+            !currentPayment ||
+            currentPayment.status !== 'PENDING' ||
+            currentPayment.stripeCheckoutSessionId
+          ) {
+            return null;
+          }
 
-        const checkoutExpiresAt = currentPayment.checkoutExpiresAt ?? input.expiresAt;
-        const booking = await tx.booking.updateMany({
-          where: {
-            id: input.bookingId,
-            buyerId: input.buyerId,
-            status: 'PENDING_PAYMENT',
-            holdExpiresAt: { gt: input.now },
-          },
-          data: {
-            holdExpiresAt: checkoutExpiresAt,
-          },
-        });
+          const checkoutExpiresAt = currentPayment.checkoutExpiresAt ?? input.expiresAt;
+          const booking = await tx.booking.updateMany({
+            where: {
+              id: input.bookingId,
+              buyerId: input.buyerId,
+              status: 'PENDING_PAYMENT',
+              holdExpiresAt: { gt: input.now },
+            },
+            data: {
+              holdExpiresAt: checkoutExpiresAt,
+            },
+          });
 
-        if (booking.count !== 1) return null;
+          if (booking.count !== 1) return null;
 
-        const payment = await tx.payment.updateMany({
-          where: {
-            id: input.paymentId,
-            bookingId: input.bookingId,
-            status: 'PENDING',
-            stripeCheckoutSessionId: null,
-          },
-          data: {
-            checkoutCreationStartedAt: currentPayment.checkoutCreationStartedAt ?? input.now,
-            checkoutExpiresAt,
-            checkoutSuccessUrl: currentPayment.checkoutSuccessUrl ?? input.successUrl,
-            checkoutCancelUrl: currentPayment.checkoutCancelUrl ?? input.cancelUrl,
-          },
-        });
+          const payment = await tx.payment.updateMany({
+            where: {
+              id: input.paymentId,
+              bookingId: input.bookingId,
+              status: 'PENDING',
+              stripeCheckoutSessionId: null,
+            },
+            data: {
+              checkoutCreationStartedAt: currentPayment.checkoutCreationStartedAt ?? input.now,
+              checkoutExpiresAt,
+              checkoutSuccessUrl: currentPayment.checkoutSuccessUrl ?? input.successUrl,
+              checkoutCancelUrl: currentPayment.checkoutCancelUrl ?? input.cancelUrl,
+            },
+          });
 
           if (payment.count !== 1) {
             throw new CheckoutClaimLostError('Checkout payment claim was lost');
