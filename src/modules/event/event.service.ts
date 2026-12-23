@@ -111,9 +111,15 @@ export class EventService {
     if (!isValidTimezone(timezone)) throw ApiError.validation('Invalid IANA timezone');
 
     const updateData: UpdateEventInput = {
-      ...input,
-      ...(input.startsAt ? { startsAt } : {}),
-      ...(input.endsAt ? { endsAt } : {}),
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.category !== undefined ? { category: input.category } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.venue !== undefined ? { venue: input.venue } : {}),
+      ...(input.city !== undefined ? { city: input.city } : {}),
+      ...(input.startsAt !== undefined ? { startsAt } : {}),
+      ...(input.endsAt !== undefined ? { endsAt } : {}),
+      ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
     };
 
     try {
