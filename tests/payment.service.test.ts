@@ -9,6 +9,7 @@ const repositoryMocks = vi.hoisted(() => ({
 const bookingRepositoryMocks = vi.hoisted(() => ({
   expirePendingBooking: vi.fn(),
   cancelPendingBooking: vi.fn(),
+  failPendingBookingCheckout: vi.fn(),
 }));
 
 const stripeMocks = vi.hoisted(() => ({
@@ -182,7 +183,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
 
     await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
       .rejects.toMatchObject({ statusCode: 503 });
-    expect(bookingRepositoryMocks.cancelPendingBooking).toHaveBeenCalledWith(
+    expect(bookingRepositoryMocks.failPendingBookingCheckout).toHaveBeenCalledWith(
       'booking-id',
       'buyer-id',
     );
@@ -193,7 +194,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
 
     await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
       .rejects.toMatchObject({ statusCode: 503 });
-    expect(bookingRepositoryMocks.cancelPendingBooking).not.toHaveBeenCalled();
+    expect(bookingRepositoryMocks.failPendingBookingCheckout).not.toHaveBeenCalled();
   });
 
   it('rejects an unexpected Checkout URL host', async () => {
