@@ -236,6 +236,8 @@ model Payment {
   checkoutSuccessUrl       String?       @map("checkout_success_url") @db.Text
   checkoutCancelUrl        String?       @map("checkout_cancel_url") @db.Text
   stripeReconciledAt       DateTime?     @map("stripe_reconciled_at")
+  stripeReconciliationAttempts Int       @default(0) @map("stripe_reconciliation_attempts")
+  stripeReconciliationNextAt DateTime?   @map("stripe_reconciliation_next_at")
   stripePaymentIntentId   String?       @unique @map("stripe_payment_intent_id") @db.VarChar(255)
   failureReason           String?       @map("failure_reason") @db.Text
   createdAt               DateTime      @default(now()) @map("created_at")
