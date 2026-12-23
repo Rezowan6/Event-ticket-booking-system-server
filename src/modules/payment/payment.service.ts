@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { env } from '../../configs/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { logger } from '../../utils/logger.js';
+import { IDEMPOTENCY_RETRY_WINDOW_MS } from '../../utils/idempotency.util.js';
 import { isPrismaError } from '../../utils/prisma.util.js';
 import { bookingRepository } from '../booking/booking.repository.js';
 import { isBookingHoldExpired } from '../booking/booking.policy.js';
@@ -71,7 +72,7 @@ export class PaymentService {
         !payment.stripeCheckoutSessionUrl,
     );
     const idempotencyRetryCutoff = payment.checkoutCreationStartedAt
-      ? new Date(payment.checkoutCreationStartedAt.getTime() + 23 * 60 * 60_000)
+      ? new Date(payment.checkoutCreationStartedAt.getTime() + IDEMPOTENCY_RETRY_WINDOW_MS)
       : null;
     const idempotencyRetryWindowElapsed = Boolean(
       hasAmbiguousCheckoutCreation &&
