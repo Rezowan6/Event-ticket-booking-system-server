@@ -79,6 +79,15 @@ export class PaymentService {
       throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
     }
 
+    let successUrl =
+      payment.checkoutSuccessUrl ??
+      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/success` +
+        `?bookingId=${encodeURIComponent(booking.id)}&session_id={CHECKOUT_SESSION_ID}`;
+    let cancelUrl =
+      payment.checkoutCancelUrl ??
+      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/cancel` +
+        `?bookingId=${encodeURIComponent(booking.id)}`;
+
     if (payment.stripeCheckoutSessionId || payment.stripeCheckoutSessionUrl) {
       if (!payment.stripeCheckoutSessionId || !payment.stripeCheckoutSessionUrl) {
         logger.error(
@@ -113,6 +122,8 @@ export class PaymentService {
             paymentId: payment.id,
             now,
             expiresAt: candidateExpiresAt,
+            successUrl,
+            cancelUrl,
           });
     } catch (error) {
       if (isPrismaError(error, 'P2034')) {
@@ -137,6 +148,10 @@ export class PaymentService {
       }
 
       const refreshedPayment = booking.payments[0];
+      if (refreshedPayment) {
+        successUrl = refreshedPayment.checkoutSuccessUrl ?? successUrl;
+        cancelUrl = refreshedPayment.checkoutCancelUrl ?? cancelUrl;
+      }
       if (
         refreshedPayment &&
         (refreshedPayment.stripeCheckoutSessionId || refreshedPayment.stripeCheckoutSessionUrl)
@@ -167,7 +182,8 @@ export class PaymentService {
     }
 
     const lineItems = booking.items.map((item) => ({
-      name: `${item.ticketType.event.title} — ${item.ticketNameSnapshot}`,
+      // Only immutable booking snapshots belong in the Stripe idempotent request body.
+      name: item.ticketNameSnapshot,
       unitAmount: item.unitPriceSnapshot,
       quantity: item.quantity,
     }));
@@ -193,13 +209,6 @@ export class PaymentService {
       );
       throw ApiError.internal('Booking amount snapshot is inconsistent');
     }
-
-    const successUrl =
-      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/success` +
-      `?bookingId=${encodeURIComponent(booking.id)}&session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl =
-      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/cancel` +
-      `?bookingId=${encodeURIComponent(booking.id)}`;
 
     let session: Stripe.Checkout.Session;
     try {
