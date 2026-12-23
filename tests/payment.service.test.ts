@@ -112,7 +112,11 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     vi.resetAllMocks();
     stripeMocks.getStripeClient.mockReturnValue({});
     repositoryMocks.findCheckoutContext.mockResolvedValue(checkoutContext);
-    repositoryMocks.beginCheckoutSessionCreation.mockResolvedValue(sessionExpiresAt);
+    repositoryMocks.beginCheckoutSessionCreation.mockImplementation((input) => ({
+      expiresAt: sessionExpiresAt,
+      successUrl: input.successUrl,
+      cancelUrl: input.cancelUrl,
+    }));
     repositoryMocks.persistCheckoutSession.mockResolvedValue(undefined);
     stripeMocks.createCheckoutSession.mockResolvedValue(stripeSession);
     stripeMocks.expireCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'expired' });
