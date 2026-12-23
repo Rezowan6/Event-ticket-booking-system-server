@@ -61,6 +61,12 @@ export type CheckoutContext = Prisma.BookingGetPayload<{
   select: typeof checkoutContextSelect;
 }>;
 
+export interface CheckoutSessionCreationClaim {
+  expiresAt: Date;
+  successUrl: string;
+  cancelUrl: string;
+}
+
 export interface PersistStripeCheckoutInput {
   bookingId: string;
   paymentId: string;
@@ -158,7 +164,7 @@ export class PaymentRepository {
     expiresAt: Date;
     successUrl: string;
     cancelUrl: string;
-  }): Promise<Date | null> {
+  }): Promise<CheckoutSessionCreationClaim | null> {
     try {
       return await prisma.$transaction(
         async (tx) => {
@@ -183,6 +189,8 @@ export class PaymentRepository {
           }
 
           const checkoutExpiresAt = currentPayment.checkoutExpiresAt ?? input.expiresAt;
+          const checkoutSuccessUrl = currentPayment.checkoutSuccessUrl ?? input.successUrl;
+          const checkoutCancelUrl = currentPayment.checkoutCancelUrl ?? input.cancelUrl;
           const booking = await tx.booking.updateMany({
             where: {
               id: input.bookingId,
@@ -207,8 +215,8 @@ export class PaymentRepository {
             data: {
               checkoutCreationStartedAt: currentPayment.checkoutCreationStartedAt ?? input.now,
               checkoutExpiresAt,
-              checkoutSuccessUrl: currentPayment.checkoutSuccessUrl ?? input.successUrl,
-              checkoutCancelUrl: currentPayment.checkoutCancelUrl ?? input.cancelUrl,
+              checkoutSuccessUrl,
+              checkoutCancelUrl,
             },
           });
 
@@ -216,7 +224,11 @@ export class PaymentRepository {
             throw new CheckoutClaimLostError('Checkout payment claim was lost');
           }
 
-          return checkoutExpiresAt;
+          return {
+            expiresAt: checkoutExpiresAt,
+            successUrl: checkoutSuccessUrl,
+            cancelUrl: checkoutCancelUrl,
+          };
         },
         {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
