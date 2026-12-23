@@ -107,6 +107,7 @@ describe('StripeReconciliationService', () => {
         id: 'payment-id',
         bookingId: 'booking-id',
         stripeCheckoutSessionId: 'cs_test_123',
+        stripeReconciliationAttempts: 0,
         booking: { buyerId: 'buyer-id', holdExpiresAt: new Date(now.getTime() + 60_000) },
       },
     ]);
@@ -132,6 +133,7 @@ describe('StripeReconciliationService', () => {
         id: 'payment-id',
         bookingId: 'booking-id',
         stripeCheckoutSessionId: 'cs_test_123',
+        stripeReconciliationAttempts: 0,
         booking: { buyerId: 'buyer-id', holdExpiresAt: new Date(now.getTime() + 60_000) },
       },
     ]);
