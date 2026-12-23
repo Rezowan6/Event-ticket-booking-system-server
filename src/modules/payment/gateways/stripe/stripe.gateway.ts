@@ -72,12 +72,10 @@ export class StripeGateway {
       throw ApiError.serviceUnavailable('Stripe webhook is not configured');
     }
 
+    const stripe = getStripeClient();
+
     try {
-      return getStripeClient().webhooks.constructEvent(
-        payload,
-        signature,
-        env.STRIPE_WEBHOOK_SECRET,
-      );
+      return stripe.webhooks.constructEvent(payload, signature, env.STRIPE_WEBHOOK_SECRET);
     } catch {
       throw ApiError.badRequest('Invalid Stripe webhook signature or payload');
     }
