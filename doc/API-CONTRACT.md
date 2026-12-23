@@ -73,7 +73,7 @@ type TicketStatus = "ACTIVE" | "USED" | "CANCELLED";
 | PATCH | `/ticket-types/:ticketTypeId` | Event owner Organizer |
 | DELETE | `/ticket-types/:ticketTypeId` | Event owner Organizer; deactivate if history exists |
 
-Event create fields: `title`, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, optional `imageUrl`. Do not send `organizerId`, `status`, or `slug`. TicketType fields include `name`, optional `description`, integer `priceAmount` (minor units), `currency`, `totalQuantity`, optional sales window, and `isActive` where permitted. Inventory counters are server-managed and read-only to clients.
+Event create fields: `title`, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, optional `imageUrl`. Do not send `organizerId`, `status`, or `slug`. TicketType fields include `name`, optional `description`, integer `priceAmount` (minor units), 3-letter `currency`, `totalQuantity`, optional sales window, and `isActive` on update. All ticket types under one event must use the same currency because a booking has one currency. Sales windows must end no later than the event start. Inventory counters (`availableQuantity`, `reservedQuantity`, `soldQuantity`) are server-managed and read-only to clients. Capacity cannot be reduced below reserved plus sold quantity. Deleting a ticket type with booking history or committed inventory deactivates it instead of hard deleting it.
 
 Event list default is `page=1`, `pageSize=12`, maximum pageSize 50. Sorting is allowlisted and deterministic. Invalid dates/category/sort/page return `400 VALIDATION_ERROR`. List data is `EventSummary[]` with pagination in `meta`.
 
