@@ -32,13 +32,14 @@ async function shutdown(signal: string): Promise<void> {
   forceExit.unref();
 
   try {
-    await stopBackgroundJobs();
-    await new Promise<void>((resolve, reject) => {
+    const serverClosed = new Promise<void>((resolve, reject) => {
       server.close((error) => {
         if (error) reject(error);
         else resolve();
       });
     });
+
+    await Promise.all([stopBackgroundJobs(), serverClosed]);
     await prisma.$disconnect();
     clearTimeout(forceExit);
     process.exit(0);
