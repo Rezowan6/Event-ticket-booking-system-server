@@ -40,7 +40,9 @@ describe('StripeReconciliationService', () => {
     repositoryMocks.listStripeReconciliationCandidates.mockResolvedValue([]);
     repositoryMocks.markStripeReconciled.mockResolvedValue(undefined);
     repositoryMocks.markStripeReconciliationFailed.mockResolvedValue(undefined);
-    paymentServiceMocks.createCheckoutForBooking.mockResolvedValue({ checkoutUrl: 'https://checkout.stripe.com/test' });
+    paymentServiceMocks.createCheckoutForBooking.mockResolvedValue({
+      checkoutUrl: 'https://checkout.stripe.com/test',
+    });
     gatewayMocks.retrieveCheckoutSession.mockResolvedValue({
       id: 'cs_test_123',
       status: 'open',

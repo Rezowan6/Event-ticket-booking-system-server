@@ -135,21 +135,18 @@ describe('TicketRepository.checkIn', () => {
     expect(prismaMocks.ticketUpdateMany).not.toHaveBeenCalled();
   });
 
-  it(
-    'does not consume tickets when booking is not confirmed or payment is not successful',
-    async () => {
-      prismaMocks.ticketFindFirst.mockResolvedValue({
-        ...ticket,
-        bookingItem: {
-          ...ticket.bookingItem,
-          booking: { ...ticket.bookingItem.booking, payments: [] },
-        },
-      });
+  it('does not consume tickets when booking is not confirmed or payment is not successful', async () => {
+    prismaMocks.ticketFindFirst.mockResolvedValue({
+      ...ticket,
+      bookingItem: {
+        ...ticket.bookingItem,
+        booking: { ...ticket.bookingItem.booking, payments: [] },
+      },
+    });
 
-      const result = await ticketRepository.checkIn(input);
+    const result = await ticketRepository.checkIn(input);
 
-      expect(result).toEqual({ kind: 'PAYMENT_NOT_SUCCEEDED' });
-      expect(prismaMocks.ticketUpdateMany).not.toHaveBeenCalled();
-    },
-  );
+    expect(result).toEqual({ kind: 'PAYMENT_NOT_SUCCEEDED' });
+    expect(prismaMocks.ticketUpdateMany).not.toHaveBeenCalled();
+  });
 });

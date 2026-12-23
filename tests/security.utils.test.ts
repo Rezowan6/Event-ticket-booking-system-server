@@ -11,11 +11,7 @@ vi.mock('../src/configs/env.js', () => ({
   },
 }));
 
-import {
-  comparePassword,
-  hashPassword,
-  needsPasswordRehash,
-} from '../src/utils/password.util.js';
+import { comparePassword, hashPassword, needsPasswordRehash } from '../src/utils/password.util.js';
 import { generateRefreshToken, hashToken } from '../src/utils/tokenHash.util.js';
 import { signAccessToken, verifyAccessToken } from '../src/utils/jwt.util.js';
 
@@ -72,47 +68,41 @@ describe('JWT utilities', () => {
   });
 
   it('rejects tokens signed with an algorithm outside the allowlist', () => {
-    const token = jwt.sign(
-      { sub: 'user-123', jti: 'jti-123' },
-      TEST_SECRET,
-      {
-        algorithm: 'HS384',
-        issuer: ISSUER,
-        audience: AUDIENCE,
-        expiresIn: '1m',
-      },
-    );
+    const token = jwt.sign({ sub: 'user-123', jti: 'jti-123' }, TEST_SECRET, {
+      algorithm: 'HS384',
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      expiresIn: '1m',
+    });
 
     expect(() => verifyAccessToken(token)).toThrow();
   });
 
   it('rejects incorrect issuer and audience claims', () => {
-    const wrongIssuer = jwt.sign(
-      { sub: 'user-123', jti: 'jti-123' },
-      TEST_SECRET,
-      { algorithm: 'HS256', issuer: 'unexpected-issuer', audience: AUDIENCE, expiresIn: '1m' },
-    );
-    const wrongAudience = jwt.sign(
-      { sub: 'user-123', jti: 'jti-123' },
-      TEST_SECRET,
-      { algorithm: 'HS256', issuer: ISSUER, audience: 'unexpected-audience', expiresIn: '1m' },
-    );
+    const wrongIssuer = jwt.sign({ sub: 'user-123', jti: 'jti-123' }, TEST_SECRET, {
+      algorithm: 'HS256',
+      issuer: 'unexpected-issuer',
+      audience: AUDIENCE,
+      expiresIn: '1m',
+    });
+    const wrongAudience = jwt.sign({ sub: 'user-123', jti: 'jti-123' }, TEST_SECRET, {
+      algorithm: 'HS256',
+      issuer: ISSUER,
+      audience: 'unexpected-audience',
+      expiresIn: '1m',
+    });
 
     expect(() => verifyAccessToken(wrongIssuer)).toThrow();
     expect(() => verifyAccessToken(wrongAudience)).toThrow();
   });
 
   it('rejects expired tokens', () => {
-    const token = jwt.sign(
-      { sub: 'user-123', jti: 'jti-123' },
-      TEST_SECRET,
-      {
-        algorithm: 'HS256',
-        issuer: ISSUER,
-        audience: AUDIENCE,
-        expiresIn: -1,
-      },
-    );
+    const token = jwt.sign({ sub: 'user-123', jti: 'jti-123' }, TEST_SECRET, {
+      algorithm: 'HS256',
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      expiresIn: -1,
+    });
 
     expect(() => verifyAccessToken(token)).toThrow();
   });

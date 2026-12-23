@@ -22,17 +22,21 @@ describe('TicketType validation - Phase 8', () => {
   });
 
   it('rejects client-controlled inventory fields', () => {
-    expect(createTicketTypeBodySchema.safeParse({
-      ...valid,
-      availableQuantity: 100,
-      reservedQuantity: 0,
-      soldQuantity: 0,
-    }).success).toBe(false);
+    expect(
+      createTicketTypeBodySchema.safeParse({
+        ...valid,
+        availableQuantity: 100,
+        reservedQuantity: 0,
+        soldQuantity: 0,
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects negative price and quantity', () => {
     expect(createTicketTypeBodySchema.safeParse({ ...valid, priceAmount: -1 }).success).toBe(false);
-    expect(createTicketTypeBodySchema.safeParse({ ...valid, totalQuantity: 0 }).success).toBe(false);
+    expect(createTicketTypeBodySchema.safeParse({ ...valid, totalQuantity: 0 }).success).toBe(
+      false,
+    );
   });
 
   it('rejects malformed currency', () => {
@@ -40,10 +44,12 @@ describe('TicketType validation - Phase 8', () => {
   });
 
   it('rejects invalid sales range', () => {
-    expect(createTicketTypeBodySchema.safeParse({
-      ...valid,
-      salesEndAt: '2027-01-01T00:00:00Z',
-    }).success).toBe(false);
+    expect(
+      createTicketTypeBodySchema.safeParse({
+        ...valid,
+        salesEndAt: '2027-01-01T00:00:00Z',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects empty updates and accepts partial updates', () => {

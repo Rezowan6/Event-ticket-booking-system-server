@@ -30,30 +30,27 @@ describe('TicketService', () => {
     vi.resetAllMocks();
   });
 
-  it(
-    'returns only the attendee ticket list and exposes QR payload for active paid tickets',
-    async () => {
-      repositoryMocks.listMine.mockResolvedValue({
-        data: [paidActiveTicket],
-        meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 },
-      });
+  it('returns only the attendee ticket list and exposes QR payload for active paid tickets', async () => {
+    repositoryMocks.listMine.mockResolvedValue({
+      data: [paidActiveTicket],
+      meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 },
+    });
 
-      const result = await ticketService.listMyTickets('attendee-id', {
-        page: 1,
-        pageSize: 10,
-      });
+    const result = await ticketService.listMyTickets('attendee-id', {
+      page: 1,
+      pageSize: 10,
+    });
 
-      expect(repositoryMocks.listMine).toHaveBeenCalledWith('attendee-id', {
-        page: 1,
-        pageSize: 10,
-      });
-      expect(result.data[0]).toMatchObject({
-        id: 'ticket-id',
-        qrPayload: 'a'.repeat(64),
-      });
-      expect(result.data[0]).not.toHaveProperty('ticketCode');
-    },
-  );
+    expect(repositoryMocks.listMine).toHaveBeenCalledWith('attendee-id', {
+      page: 1,
+      pageSize: 10,
+    });
+    expect(result.data[0]).toMatchObject({
+      id: 'ticket-id',
+      qrPayload: 'a'.repeat(64),
+    });
+    expect(result.data[0]).not.toHaveProperty('ticketCode');
+  });
 
   it('does not expose QR payload for cancelled, unpaid, or unconfirmed tickets', async () => {
     repositoryMocks.listMine.mockResolvedValue({
@@ -75,18 +72,15 @@ describe('TicketService', () => {
     expect(result.data.every((ticket) => ticket.qrPayload === null)).toBe(true);
   });
 
-  it(
-    'returns a private ticket detail with QR payload only when the booking is paid and active',
-    async () => {
-      repositoryMocks.findMine.mockResolvedValue(paidActiveTicket);
+  it('returns a private ticket detail with QR payload only when the booking is paid and active', async () => {
+    repositoryMocks.findMine.mockResolvedValue(paidActiveTicket);
 
-      const result = await ticketService.getMyTicket('ticket-id', 'attendee-id');
+    const result = await ticketService.getMyTicket('ticket-id', 'attendee-id');
 
-      expect(repositoryMocks.findMine).toHaveBeenCalledWith('ticket-id', 'attendee-id');
-      expect(result.qrPayload).toBe('a'.repeat(64));
-      expect(result).not.toHaveProperty('ticketCode');
-    },
-  );
+    expect(repositoryMocks.findMine).toHaveBeenCalledWith('ticket-id', 'attendee-id');
+    expect(result.qrPayload).toBe('a'.repeat(64));
+    expect(result).not.toHaveProperty('ticketCode');
+  });
 
   it('does not disclose another attendee ticket', async () => {
     repositoryMocks.findMine.mockResolvedValue(null);
@@ -142,11 +136,7 @@ describe('TicketService', () => {
     const ticket = { id: 'ticket-id', status: 'USED' };
     repositoryMocks.checkIn.mockResolvedValue({ kind: 'CHECKED_IN', ticket });
 
-    const result = await ticketService.checkInTicket(
-      'event-id',
-      'organizer-id',
-      'a'.repeat(64),
-    );
+    const result = await ticketService.checkInTicket('event-id', 'organizer-id', 'a'.repeat(64));
 
     expect(result).toBe(ticket);
     expect(repositoryMocks.checkIn).toHaveBeenCalledWith({

@@ -46,9 +46,7 @@ function runAuthentication(authorization?: string) {
 
 describe('CSRF origin validation', () => {
   it('accepts the configured origin', async () => {
-    await expect(
-      runCsrf({ origin: 'https://frontend.example.test' }),
-    ).resolves.toBeNull();
+    await expect(runCsrf({ origin: 'https://frontend.example.test' })).resolves.toBeNull();
   });
 
   it('accepts a referer with a path on the configured origin', async () => {
