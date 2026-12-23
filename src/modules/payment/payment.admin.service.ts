@@ -12,7 +12,10 @@ export class PaymentAdminService {
   async getPaymentReviewBooking(bookingId: string) {
     const booking = await paymentAdminRepository.findPaymentReviewBooking(bookingId);
     if (!booking) throw ApiError.notFound('Payment review booking not found');
-    return booking;
+    return {
+      ...booking,
+      payments: booking.payments.map(({ stripePaymentIntentId: _internalReference, ...payment }) => payment),
+    };
   }
 
   async requestFullRefund(
@@ -61,6 +64,14 @@ export class PaymentAdminService {
         'Stripe refund could not be confirmed. The booking remains in refund processing; retry safely',
       );
     }
+
+    await paymentAdminRepository.recordRefundProviderReference(
+      bookingId,
+      claim.paymentId,
+      actorId,
+      refund.id,
+      refund.status ?? 'unknown',
+    );
 
     if (refund.status === 'failed' || refund.status === 'canceled') {
       await paymentAdminRepository.revertFailedRefundClaim(
