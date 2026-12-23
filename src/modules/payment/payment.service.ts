@@ -1,0 +1,270 @@
+import Stripe from 'stripe';
+import { env } from '../../configs/env.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { logger } from '../../utils/logger.js';
+import { bookingRepository } from '../booking/booking.repository.js';
+import { isBookingHoldExpired } from '../booking/booking.policy.js';
+import { getStripeClient } from './gateways/stripe/stripe.client.js';
+import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
+import { paymentRepository } from './payment.repository.js';
+
+const STRIPE_MIN_SESSION_MINUTES = 30;
+const STRIPE_MAX_SESSION_MINUTES = 24 * 60;
+
+export interface CreateBookingCheckoutResult {
+  checkoutUrl: string;
+  checkoutExpiresAt: Date;
+}
+
+export class PaymentService {
+  assertConfigured(): void {
+    getStripeClient();
+
+    if (env.STRIPE_CHECKOUT_SESSION_MINUTES < env.BOOKING_HOLD_MINUTES + 30) {
+      throw ApiError.serviceUnavailable(
+        'STRIPE_CHECKOUT_SESSION_MINUTES must be at least BOOKING_HOLD_MINUTES + 30',
+      );
+    }
+  }
+
+  async createCheckoutForBooking(
+    bookingId: string,
+    buyerId: string,
+  ): Promise<CreateBookingCheckoutResult> {
+    this.assertConfigured();
+
+    const now = new Date();
+    let booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
+    if (!booking) throw ApiError.notFound('Booking not found');
+
+    if (booking.status !== 'PENDING_PAYMENT') {
+      throw ApiError.conflict('This booking is no longer awaiting payment');
+    }
+
+    if (isBookingHoldExpired(booking.holdExpiresAt, now)) {
+      await bookingRepository.expirePendingBooking(booking.id, now);
+      throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
+    }
+
+    if (booking.payments.length !== 1) {
+      logger.error(
+        { bookingId, paymentCount: booking.payments.length },
+        'Booking must have exactly one initial payment attempt',
+      );
+      throw ApiError.internal('Booking payment record is inconsistent');
+    }
+
+    let payment = booking.payments[0]!;
+    if (
+      payment.status !== 'PENDING' ||
+      payment.amount !== booking.totalAmount ||
+      payment.currency !== booking.currency
+    ) {
+      throw ApiError.conflict('Booking payment is not available for Checkout');
+    }
+
+    if (payment.stripeCheckoutSessionId || payment.stripeCheckoutSessionUrl) {
+      if (!payment.stripeCheckoutSessionId || !payment.stripeCheckoutSessionUrl) {
+        logger.error(
+          { bookingId, paymentId: payment.id },
+          'Stripe Checkout Session persistence is incomplete',
+        );
+        throw ApiError.serviceUnavailable('Checkout session is being reconciled. Please retry');
+      }
+
+      this.assertSafeCheckoutUrl(payment.stripeCheckoutSessionUrl);
+      return {
+        checkoutUrl: payment.stripeCheckoutSessionUrl,
+        checkoutExpiresAt: booking.holdExpiresAt!,
+      };
+    }
+
+    const expiresAt = new Date(
+      booking.createdAt.getTime() + env.STRIPE_CHECKOUT_SESSION_MINUTES * 60_000,
+    );
+    const minimumExpiry = now.getTime() + STRIPE_MIN_SESSION_MINUTES * 60_000;
+    const maximumExpiry = now.getTime() + STRIPE_MAX_SESSION_MINUTES * 60_000;
+
+    if (expiresAt.getTime() < minimumExpiry || expiresAt.getTime() > maximumExpiry) {
+      await bookingRepository.expirePendingBooking(booking.id, now);
+      throw ApiError.conflict('Booking is too close to expiry to start Stripe Checkout');
+    }
+
+    const holdExtended = await paymentRepository.extendBookingHold(
+      booking.id,
+      buyerId,
+      now,
+      expiresAt,
+    );
+
+    if (!holdExtended) {
+      booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
+      if (!booking || booking.status !== 'PENDING_PAYMENT') {
+        throw ApiError.conflict('Booking is no longer available for Checkout');
+      }
+      if (isBookingHoldExpired(booking.holdExpiresAt, new Date())) {
+        await bookingRepository.expirePendingBooking(booking.id);
+        throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
+      }
+    }
+
+    const lineItems = booking.items.map((item) => ({
+      name: `${item.ticketType.event.title} — ${item.ticketNameSnapshot}`,
+      unitAmount: item.unitPriceSnapshot,
+      quantity: item.quantity,
+    }));
+
+    const calculatedTotal = lineItems.reduce(
+      (sum, item) => sum + item.unitAmount * item.quantity,
+      0,
+    );
+
+    if (
+      !Number.isSafeInteger(calculatedTotal) ||
+      calculatedTotal !== booking.totalAmount ||
+      booking.items.some(
+        (item) =>
+          !Number.isSafeInteger(item.unitPriceSnapshot) ||
+          item.unitPriceSnapshot < 0 ||
+          item.lineTotal !== item.unitPriceSnapshot * item.quantity,
+      )
+    ) {
+      logger.error(
+        { bookingId, calculatedTotal, bookingTotal: booking.totalAmount },
+        'Booking snapshot amount invariant failed before Stripe Checkout',
+      );
+      throw ApiError.internal('Booking amount snapshot is inconsistent');
+    }
+
+    const successUrl =
+      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/success` +
+      `?bookingId=${encodeURIComponent(booking.id)}&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl =
+      `${env.FRONTEND_URL.replace(/\/$/, '')}/checkout/cancel` +
+      `?bookingId=${encodeURIComponent(booking.id)}`;
+
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripeGateway.createCheckoutSession(
+        {
+          bookingId: booking.id,
+          paymentId: payment.id,
+          customerEmail: booking.buyer.email,
+          currency: booking.currency,
+          lineItems,
+          successUrl,
+          cancelUrl,
+          expiresAt,
+        },
+        `booking-checkout-${payment.id}`,
+      );
+    } catch (error) {
+      if (stripeGateway.isDefinitiveRequestError(error)) {
+        try {
+          await bookingRepository.cancelPendingBooking(booking.id, buyerId);
+        } catch (compensationError) {
+          logger.error(
+            { err: compensationError, bookingId, paymentId: payment.id },
+            'Failed to release booking after definitive Stripe Checkout failure',
+          );
+        }
+      }
+
+      logger.error(
+        {
+          err: error,
+          bookingId,
+          paymentId: payment.id,
+          retrySafe: !stripeGateway.isDefinitiveRequestError(error),
+        },
+        'Stripe Checkout Session creation failed',
+      );
+      throw ApiError.serviceUnavailable(
+        stripeGateway.isDefinitiveRequestError(error)
+          ? 'Stripe Checkout could not be started. The ticket reservation was released'
+          : 'Stripe Checkout is temporarily unavailable. Retry this request with the same Idempotency-Key',
+      );
+    }
+
+    const paymentIntentId =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : (session.payment_intent?.id ?? null);
+
+    const sessionExpiry = new Date(session.expires_at * 1000);
+    const expectedExpirySeconds = Math.floor(expiresAt.getTime() / 1000);
+
+    if (
+      !session.url ||
+      session.mode !== 'payment' ||
+      session.status !== 'open' ||
+      session.livemode !== (env.STRIPE_MODE === 'live') ||
+      session.client_reference_id !== booking.id ||
+      session.metadata?.bookingId !== booking.id ||
+      session.metadata?.paymentId !== payment.id ||
+      session.amount_total !== booking.totalAmount ||
+      session.currency !== booking.currency ||
+      session.expires_at !== expectedExpirySeconds
+    ) {
+      logger.error(
+        {
+          bookingId,
+          paymentId: payment.id,
+          stripeSessionId: session.id,
+          sessionMode: session.mode,
+          sessionStatus: session.status,
+          sessionAmount: session.amount_total,
+          sessionCurrency: session.currency,
+          sessionExpiry: session.expires_at,
+        },
+        'Stripe Checkout Session did not match the expected booking snapshot',
+      );
+      throw ApiError.serviceUnavailable('Stripe Checkout response could not be verified');
+    }
+
+    this.assertSafeCheckoutUrl(session.url);
+
+    try {
+      await paymentRepository.persistCheckoutSession({
+        bookingId: booking.id,
+        paymentId: payment.id,
+        sessionId: session.id,
+        sessionUrl: session.url,
+        paymentIntentId,
+        expiresAt: sessionExpiry,
+      });
+    } catch (error) {
+      logger.error(
+        { err: error, bookingId, paymentId: payment.id, stripeSessionId: session.id },
+        'Stripe Checkout Session was created but could not be persisted',
+      );
+      throw ApiError.serviceUnavailable(
+        'Checkout is being reconciled. Retry with the same Idempotency-Key',
+      );
+    }
+
+    return {
+      checkoutUrl: session.url,
+      checkoutExpiresAt: sessionExpiry,
+    };
+  }
+
+  private assertSafeCheckoutUrl(value: string): void {
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      throw ApiError.serviceUnavailable('Stripe returned an invalid Checkout URL');
+    }
+
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'checkout.stripe.com') {
+      logger.error(
+        { hostname: parsed.hostname, protocol: parsed.protocol },
+        'Stripe returned an unexpected Checkout URL host',
+      );
+      throw ApiError.serviceUnavailable('Stripe returned an unexpected Checkout URL');
+    }
+  }
+}
+
+export const paymentService = new PaymentService();
