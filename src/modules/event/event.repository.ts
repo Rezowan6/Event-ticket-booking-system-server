@@ -63,10 +63,28 @@ export type EventMutationResult =
   | { kind: 'DELETED' };
 
 export class EventRepository {
-  create(data: CreateEventInput & { organizerId: string; slug: string }) {
-    return prisma.event.create({
-      data,
-      select: eventSelect,
+  async create(data: CreateEventInput & { organizerId: string; slug: string }) {
+    return prisma.$transaction(async (tx) => {
+      const event = await tx.event.create({
+        data,
+        select: eventSelect,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: data.organizerId,
+          action: 'EVENT_CREATED',
+          entityType: 'EVENT',
+          entityId: event.id,
+          metadata: {
+            title: event.title,
+            category: event.category,
+            initialStatus: event.status,
+          },
+        },
+      });
+
+      return event;
     });
   }
 
@@ -188,14 +206,30 @@ export class EventRepository {
     };
   }
 
-  update(eventId: string, organizerId: string, data: UpdateEventInput) {
-    return prisma.event.update({
-      where: {
-        id: eventId,
-        organizerId,
-      },
-      data,
-      select: eventSelect,
+  async update(eventId: string, organizerId: string, data: UpdateEventInput) {
+    return prisma.$transaction(async (tx) => {
+      const event = await tx.event.update({
+        where: {
+          id: eventId,
+          organizerId,
+        },
+        data,
+        select: eventSelect,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: organizerId,
+          action: 'EVENT_UPDATED',
+          entityType: 'EVENT',
+          entityId: eventId,
+          metadata: {
+            changedFields: Object.keys(data),
+          },
+        },
+      });
+
+      return event;
     });
   }
 
