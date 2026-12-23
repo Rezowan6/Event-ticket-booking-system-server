@@ -191,3 +191,27 @@ Any route, DTO, enum, pagination, cookie/CORS/CSRF, or payment lifecycle change 
 | `pageSize` | integer 1–50 | `12` | Maximum 50 rows per request. |
 
 The list query always scopes to `PUBLISHED` events. All supplied filters are combined with AND semantics; the `search` parameter internally searches its four fields with OR semantics. Sorting always adds `id ASC` as a deterministic tie-breaker. The list and count use the same filter in a PostgreSQL Repeatable Read transaction. Public list items deliberately omit `organizerId`, event status and internal organizer relations. Invalid/unknown query parameters and reversed date ranges return `400 VALIDATION_ERROR`.
+
+
+## 10. Stripe webhook endpoint (Phase 12)
+
+| Method | Route | Access / contract |
+|---|---|---|
+| POST | `/webhooks/stripe` | Stripe provider only; original JSON body + valid `Stripe-Signature` required; no user JWT |
+
+The server mounts this route at `/api/v1/webhooks/stripe` before JSON body parsing. Stripe must send `Content-Type: application/json`; the endpoint verifies the unmodified raw request bytes using `STRIPE_WEBHOOK_SECRET`. Missing/invalid signature returns HTTP 400. Missing Stripe configuration returns HTTP 503. A database processing failure returns 5xx so Stripe retries delivery.
+
+Supported events:
+
+- `checkout.session.completed`: confirms and issues tickets only when `payment_status=paid`.
+- `checkout.session.async_payment_succeeded`: same verified fulfillment path for delayed payment methods.
+- `checkout.session.async_payment_failed`: safely releases a pending reservation and marks its payment/booking failed/cancelled (or expired if its hold elapsed).
+- `checkout.session.expired`: expires a still-pending booking and releases reserved inventory.
+- `payment_intent.payment_failed`: records failure context; it does not release inventory while the Checkout Session may still be retried.
+- `charge.refunded`: reconciles a full refund and cancels active issued tickets. Partial refunds require manual review and are not represented as a full refund.
+
+All handled events require the configured Test/Live mode to match. Checkout fulfillment validates Session ID, metadata, client reference, amount, currency, payment mode and paid status against the database Payment/Booking snapshot. A successful payment received after reservation release becomes `PAYMENT_REVIEW`; it does not issue tickets or change inventory.
+
+Webhook event deduplication and the resulting booking/payment/inventory/ticket changes are transactional. Re-delivery of a processed event returns HTTP 200 without issuing duplicate tickets. Unknown event types are acknowledged without business-state mutation.
+
+The webhook endpoint is not a browser-facing endpoint. The frontend must never call it or set payment status. It should poll the authenticated booking detail endpoint and display tickets only when Booking is `CONFIRMED` and Payment is `SUCCEEDED`.
