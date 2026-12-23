@@ -1172,8 +1172,10 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 - Checkout URL/session ID Payment record-এ save।
 - Create-session failure/timeout compensation path।
 - Success/cancel URL contract।
+- Stripe Session expiry ও inventory hold expiry একই timestamp-এ align করা; retry-এর জন্য expiry timestamp deterministic রাখা।
+- Persisted Checkout URL/session reference owner-only booking response-এ expose করা; raw Stripe Session ID/PaymentIntent ID expose নয়।
 
-**Acceptance:** Test key দিয়ে Stripe hosted Checkout URL পাওয়া যায়; amount client-controlled নয়; checkout retry safe; Stripe unavailable হলে reservation cleanup হয়।
+**Acceptance:** Test key দিয়ে Stripe hosted Checkout URL পাওয়া যায়; amount client-controlled নয়; checkout retry safe; definitive Stripe configuration/request failure হলে reservation cleanup হয়; ambiguous network failure একই Stripe idempotency key দিয়ে retry করা যায় এবং hold expiry পর্যন্ত safe থাকে।
 
 ### Phase 12 — Stripe Webhook Verification & Payment Confirmation
 
@@ -1506,3 +1508,21 @@ Implementation-এর সময় official documentation-এর current version �
 - Added booking validation and service unit tests. API contract documents the interim Phase 10 response; Phase 11 will append a real Stripe Checkout URL after Stripe integration.
 
 **Local verification remains mandatory:** run `npm run prisma:generate`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build`. Database migration must be applied with `npm run prisma:migrate:dev` locally (or `npm run prisma:migrate:deploy` in the deployment environment). Do not mark Phase 10 complete until all checks and a PostgreSQL-backed concurrency test confirm that parallel buyers cannot reserve the same final ticket.
+
+---
+
+## Phase 11 Implementation Notes — Stripe Test Checkout Session Creation
+
+- Added the official Stripe Node SDK (stripe@23.4.0) and updated both package.json and package-lock.json.
+- Added lazy Stripe client initialization. It does not instantiate during app import/build; Checkout requests require STRIPE_SECRET_KEY and the key prefix must match STRIPE_MODE.
+- Added a Stripe gateway abstraction. Checkout Session creation uses server-owned BookingItem snapshots, mode=payment, buyer email, booking/payment metadata, and a stable idempotency key derived from the internal Payment ID.
+- The checkout URL is accepted only when it is HTTPS and hosted on the expected checkout.stripe.com domain. Stripe Session mode, status, livemode, booking/payment metadata, amount, currency and expiry are checked before persistence.
+- Added PaymentRepository to load the buyer-owned booking/payment snapshot, align the booking hold with the deterministic Stripe Session expiry, and persist Session ID, hosted URL and PaymentIntent ID atomically. Raw Stripe IDs are not returned to the browser.
+- Added nullable Payment.stripeCheckoutSessionUrl plus an additive migration. Existing payment rows remain compatible.
+- Added STRIPE_CHECKOUT_SESSION_MINUTES=60 (bounded 30–1440). It must be at least BOOKING_HOLD_MINUTES + 30 so a Checkout Session created near the original hold deadline still satisfies Stripe's minimum expiry window. The fixed expiry is derived from Booking.createdAt, so retry requests use identical Stripe parameters and the same Stripe idempotency key.
+- Updated POST /bookings/checkout: new bookings return HTTP 201; idempotent replays return HTTP 200 and the same persisted checkoutUrl. Browser success/cancel URLs include the booking reference; redirect does not confirm payment.
+- Definitive Stripe invalid-request/authentication/permission failures trigger the booking's atomic checkout-failure compensation path and release reserved inventory. Ambiguous network/API failures retain the hold until its aligned expiry and return a retry-safe 503; retries reuse the same Stripe idempotency key. The scheduled expiry/reconciliation worker remains Phase 15.
+- Payment remains PENDING and Booking remains PENDING_PAYMENT in this phase. No client redirect or Checkout Session response can mark a payment successful. Verified webhook fulfillment belongs to Phase 12.
+- Added PaymentService tests for snapshot pricing, idempotency, existing-session replay, expired hold, amount mismatch, definitive compensation, ambiguous network failure and Checkout URL host validation.
+
+**Local verification required before accepting Phase 11:** run npm ci, npm run prisma:generate, npm run prisma:migrate:dev, npm run typecheck, npm run lint, npm run test, and npm run build. Then use Stripe Test Mode and Stripe CLI to verify a real Checkout URL and repeat the same Idempotency-Key request. Do not treat a browser success redirect as payment confirmation.
