@@ -247,6 +247,8 @@ model Payment {
 
   @@index([bookingId])
   @@index([status, createdAt])
+  @@index([status, stripeReconciliationNextAt])
+  @@index([status, checkoutCreationStartedAt])
   @@map("payments")
 }
 
