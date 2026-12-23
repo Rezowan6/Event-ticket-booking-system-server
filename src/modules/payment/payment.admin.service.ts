@@ -79,7 +79,6 @@ export class PaymentAdminService {
     await paymentAdminRepository.recordRefundProviderReference(
       bookingId,
       claim.paymentId,
-      actorId,
       refund.id,
       refund.status ?? 'unknown',
     );
