@@ -53,7 +53,7 @@ export class PaymentService {
       throw ApiError.internal('Booking payment record is inconsistent');
     }
 
-    let payment = booking.payments[0]!;
+    const payment = booking.payments[0]!;
     if (
       payment.status !== 'PENDING' ||
       payment.amount !== booking.totalAmount ||
