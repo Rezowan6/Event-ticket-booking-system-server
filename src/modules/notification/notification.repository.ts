@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
 import { getExponentialBackoffMs } from '../../utils/backoff.util.js';
+import { IDEMPOTENCY_RETRY_WINDOW_MS } from '../../utils/idempotency.util.js';
 import type { ClaimedNotification, EnqueueNotificationInput } from './notification.interface.js';
 
 const MAX_ATTEMPTS = 7;
@@ -27,7 +28,7 @@ export class NotificationRepository {
     staleBefore: Date,
     batchSize: number,
   ): Promise<ClaimedNotification[]> {
-    const providerIdempotencyCutoff = new Date(now.getTime() - 23 * 60 * 60_000);
+    const providerIdempotencyCutoff = new Date(now.getTime() - IDEMPOTENCY_RETRY_WINDOW_MS);
     await prisma.notificationOutbox.updateMany({
       where: {
         status: { in: ['PENDING', 'PROCESSING'] },
