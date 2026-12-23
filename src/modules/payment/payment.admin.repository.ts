@@ -206,7 +206,7 @@ export class PaymentAdminRepository {
     refundId: string,
     refundStatus: string,
   ): Promise<void> {
-    await prisma.auditLog.updateMany({
+    const audit = await prisma.auditLog.findFirst({
       where: {
         actorId,
         action: 'ADMIN_REFUND_REQUESTED',
@@ -214,9 +214,22 @@ export class PaymentAdminRepository {
         entityId: bookingId,
         metadata: { path: ['paymentId'], equals: paymentId },
       },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, metadata: true },
+    });
+
+    if (!audit) return;
+
+    const existingMetadata =
+      audit.metadata && typeof audit.metadata === 'object' && !Array.isArray(audit.metadata)
+        ? (audit.metadata as Prisma.JsonObject)
+        : {};
+
+    await prisma.auditLog.update({
+      where: { id: audit.id },
       data: {
         metadata: {
-          paymentId,
+          ...existingMetadata,
           stripeRefundId: refundId,
           stripeRefundStatus: refundStatus,
         },
