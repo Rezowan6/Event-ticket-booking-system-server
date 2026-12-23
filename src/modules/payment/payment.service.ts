@@ -19,9 +19,9 @@ export class PaymentService {
   assertConfigured(): void {
     getStripeClient();
 
-    if (env.STRIPE_CHECKOUT_SESSION_MINUTES < env.BOOKING_HOLD_MINUTES + 35) {
+    if (env.STRIPE_CHECKOUT_SESSION_MINUTES < 35) {
       throw ApiError.serviceUnavailable(
-        'STRIPE_CHECKOUT_SESSION_MINUTES must be at least BOOKING_HOLD_MINUTES + 35',
+        'STRIPE_CHECKOUT_SESSION_MINUTES must be at least 35 minutes',
       );
     }
   }
@@ -78,23 +78,26 @@ export class PaymentService {
       };
     }
 
-    const expiresAt = new Date(
-      booking.createdAt.getTime() + env.STRIPE_CHECKOUT_SESSION_MINUTES * 60_000,
+    const candidateExpiresAt = new Date(
+      now.getTime() + env.STRIPE_CHECKOUT_SESSION_MINUTES * 60_000,
     );
     const maximumExpiry = now.getTime() + STRIPE_MAX_SESSION_MINUTES * 60_000;
-    if (expiresAt.getTime() > maximumExpiry) {
+    if (candidateExpiresAt.getTime() > maximumExpiry) {
       throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
-    const checkoutClaimed = await paymentRepository.beginCheckoutSessionCreation({
+    const claimedExpiry = await paymentRepository.beginCheckoutSessionCreation({
       bookingId: booking.id,
       buyerId,
       paymentId: payment.id,
       now,
-      expiresAt,
+      expiresAt: candidateExpiresAt,
     });
 
-    if (!checkoutClaimed) {
+    let expiresAt: Date;
+    if (claimedExpiry) {
+      expiresAt = claimedExpiry;
+    } else {
       booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
       if (!booking || booking.status !== 'PENDING_PAYMENT') {
         throw ApiError.conflict('Booking is no longer available for Checkout');
@@ -119,10 +122,13 @@ export class PaymentService {
       if (
         !refreshedPayment ||
         refreshedPayment.status !== 'PENDING' ||
-        !refreshedPayment.checkoutCreationStartedAt
+        !refreshedPayment.checkoutCreationStartedAt ||
+        !refreshedPayment.checkoutExpiresAt
       ) {
         throw ApiError.conflict('Booking is no longer available for Checkout');
       }
+
+      expiresAt = refreshedPayment.checkoutExpiresAt;
     }
 
     const lineItems = booking.items.map((item) => ({
