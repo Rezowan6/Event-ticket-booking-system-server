@@ -86,6 +86,70 @@ describe('StripeWebhookRepository event ledger', () => {
     processSpy.mockRestore();
   });
 
+  it('moves an old unresolved Checkout creation to payment review and releases inventory atomically', async () => {
+    const now = new Date('2026-12-23T12:00:00.000Z');
+    const checkoutCreationStartedAt = new Date(now.getTime() - 24 * 60 * 60_000);
+    const findPayment = vi.fn().mockResolvedValue({
+      id: 'payment-id',
+      bookingId: 'booking-id',
+      status: 'PENDING',
+      stripeCheckoutSessionId: null,
+      checkoutCreationStartedAt,
+      checkoutExpiresAt: new Date(now.getTime() - 23 * 60 * 60_000),
+      booking: {
+        id: 'booking-id',
+        status: 'PENDING_PAYMENT',
+        holdExpiresAt: new Date(now.getTime() - 1),
+        items: [{ id: 'booking-item-id', ticketTypeId: 'ticket-type-id', quantity: 2 }],
+      },
+    });
+    const updateBooking = vi.fn().mockResolvedValue({ count: 1 });
+    const updateTicketType = vi.fn().mockResolvedValue({ count: 1 });
+    const createAudit = vi.fn().mockResolvedValue({});
+    prismaMocks.$transaction.mockImplementation(async (callback) =>
+      callback({
+        payment: { findUnique: findPayment },
+        booking: { updateMany: updateBooking },
+        ticketType: { updateMany: updateTicketType },
+        auditLog: { create: createAudit },
+      }),
+    );
+
+    await expect(
+      stripeWebhookRepository.flagAmbiguousCheckoutForReview('payment-id', now),
+    ).resolves.toBe(true);
+
+    expect(updateBooking).toHaveBeenCalledWith({
+      where: { id: 'booking-id', status: 'PENDING_PAYMENT' },
+      data: {
+        status: 'PAYMENT_REVIEW',
+        paymentReviewReason: 'CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+        paymentReviewAt: now,
+        paymentReviewResolvedAt: null,
+        holdExpiresAt: null,
+      },
+    });
+    expect(updateTicketType).toHaveBeenCalledWith({
+      where: {
+        id: 'ticket-type-id',
+        reservedQuantity: { gte: 2 },
+      },
+      data: {
+        reservedQuantity: { decrement: 2 },
+        availableQuantity: { increment: 2 },
+      },
+    });
+    expect(createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'STRIPE_CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+          entityType: 'PAYMENT',
+          entityId: 'payment-id',
+        }),
+      }),
+    );
+  });
+
   it('records unknown signed event types as processed without mutating payment state', async () => {
     const result = await stripeWebhookRepository.processEvent(event);
 
