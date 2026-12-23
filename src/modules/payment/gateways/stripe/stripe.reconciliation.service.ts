@@ -1,5 +1,6 @@
 import { env } from '../../../../configs/env.js';
 import { logger } from '../../../../utils/logger.js';
+import { getExponentialBackoffMs } from '../../../../utils/backoff.util.js';
 import { paymentService } from '../../payment.service.js';
 import { paymentRepository } from '../../payment.repository.js';
 import { stripeGateway } from './stripe.gateway.js';
@@ -73,8 +74,9 @@ export class StripeReconciliationService {
         inspected += 1;
       } catch (error) {
         failed += 1;
-        const retryDelayMs = Math.min(
-          60_000 * 2 ** Math.min(candidate.stripeReconciliationAttempts, 5),
+        const retryDelayMs = getExponentialBackoffMs(
+          candidate.stripeReconciliationAttempts + 1,
+          60_000,
           30 * 60_000,
         );
         await paymentRepository.markStripeReconciliationFailed(
