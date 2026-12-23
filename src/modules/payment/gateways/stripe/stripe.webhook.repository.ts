@@ -190,6 +190,13 @@ export class StripeWebhookRepository {
       return 'PAYLOAD_MISMATCH';
     }
 
+    if (
+      (event.type === 'checkout.session.expired' && session.status !== 'expired') ||
+      (event.type !== 'checkout.session.expired' && session.status !== 'complete')
+    ) {
+      return 'PAYLOAD_MISMATCH';
+    }
+
     const paymentIntentId = this.getPaymentIntentId(session.payment_intent);
     await tx.payment.update({
       where: { id: payment.id },
@@ -198,13 +205,6 @@ export class StripeWebhookRepository {
         ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
       },
     });
-
-    if (
-      (event.type === 'checkout.session.expired' && session.status !== 'expired') ||
-      (event.type !== 'checkout.session.expired' && session.status !== 'complete')
-    ) {
-      return 'PAYLOAD_MISMATCH';
-    }
 
     if (event.type === 'checkout.session.expired') {
       return this.expirePendingBooking(tx, payment, 'Stripe Checkout Session expired');
