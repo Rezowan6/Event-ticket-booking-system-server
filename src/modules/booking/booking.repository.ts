@@ -5,8 +5,6 @@ import { createPaginationMeta, getPaginationOffset } from '../../utils/paginatio
 import type {
   BookingListQuery,
   CreateBookingRepositoryInput,
-  CreateBookingRepositoryResult,
-  ReleaseBookingResult,
 } from './booking.interface.js';
 
 const bookingSelect = {
@@ -60,6 +58,25 @@ const bookingSelect = {
 export type BookingRecord = Prisma.BookingGetPayload<{
   select: typeof bookingSelect;
 }>;
+
+export type CreateBookingRepositoryResult =
+  | { kind: 'CREATED'; booking: BookingRecord }
+  | { kind: 'REPLAYED'; booking: BookingRecord }
+  | { kind: 'BUYER_NOT_FOUND' }
+  | { kind: 'BUYER_NOT_ACTIVE' }
+  | { kind: 'NOT_ATTENDEE' }
+  | { kind: 'IDEMPOTENCY_CONFLICT' }
+  | { kind: 'TICKET_TYPE_NOT_FOUND' }
+  | { kind: 'EVENT_UNAVAILABLE' }
+  | { kind: 'TICKET_TYPE_UNAVAILABLE' }
+  | { kind: 'INSUFFICIENT_INVENTORY' }
+  | { kind: 'INVALID_PRICE_TOTAL' };
+
+export type ReleaseBookingResult =
+  | { kind: 'NOT_FOUND' }
+  | { kind: 'NOT_PENDING' }
+  | { kind: 'NOT_DUE' }
+  | { kind: 'UPDATED'; booking: BookingRecord };
 
 class BookingTransactionAbort extends Error {
   constructor(readonly result: 'INSUFFICIENT_INVENTORY') {
