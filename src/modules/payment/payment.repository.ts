@@ -210,7 +210,6 @@ export class PaymentRepository {
   }
 
   async listStripeReconciliationCandidates(
-    now: Date,
     staleBefore: Date,
     batchSize: number,
   ) {
@@ -251,8 +250,8 @@ export class PaymentRepository {
     });
   }
 
-  markStripeReconciled(paymentId: string, now: Date): Promise<unknown> {
-    return prisma.payment.updateMany({
+  async markStripeReconciled(paymentId: string, now: Date): Promise<void> {
+    await prisma.payment.updateMany({
       where: { id: paymentId, status: 'PENDING' },
       data: { stripeReconciledAt: now },
     });
