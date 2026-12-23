@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
+import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
+import type { PaymentListQuery } from './payment.interface.js';
 
 const checkoutContextSelect = {
   id: true,
@@ -65,7 +67,73 @@ export interface PersistStripeCheckoutInput {
   expiresAt: Date;
 }
 
+const attendeePaymentSelect = {
+  id: true,
+  provider: true,
+  status: true,
+  amount: true,
+  currency: true,
+  createdAt: true,
+  updatedAt: true,
+  booking: {
+    select: {
+      id: true,
+      bookingCode: true,
+      status: true,
+      createdAt: true,
+      items: {
+        orderBy: [{ ticketTypeId: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          ticketNameSnapshot: true,
+          quantity: true,
+          lineTotal: true,
+          ticketType: {
+            select: {
+              event: {
+                select: {
+                  id: true,
+                  title: true,
+                  slug: true,
+                  startsAt: true,
+                  venue: true,
+                  city: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.PaymentSelect;
+
 export class PaymentRepository {
+  async listMine(buyerId: string, query: PaymentListQuery) {
+    const where: Prisma.PaymentWhereInput = {
+      booking: { is: { buyerId } },
+    };
+    const skip = getPaginationOffset(query.page, query.pageSize);
+
+    const [data, totalItems] = await prisma.$transaction(
+      [
+        prisma.payment.findMany({
+          where,
+          select: attendeePaymentSelect,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip,
+          take: query.pageSize,
+        }),
+        prisma.payment.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    return {
+      data,
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
+    };
+  }
   findCheckoutContext(bookingId: string, buyerId: string): Promise<CheckoutContext | null> {
     return prisma.booking.findFirst({
       where: {
