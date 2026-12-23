@@ -83,7 +83,9 @@ describe('AuthService security and session lifecycle', () => {
     mocks.needsPasswordRehash.mockReturnValue(false);
     mocks.signAccessToken.mockReturnValue({ token: 'signed-access-token', jti: 'jti-1' });
     mocks.generateRefreshToken.mockReturnValue('opaque-refresh-token');
-    mocks.hashToken.mockReturnValue('hashed-refresh-token');
+    mocks.hashToken.mockImplementation((rawToken: string) =>
+      rawToken === 'old-refresh-token' ? 'old-hash' : 'hashed-refresh-token',
+    );
     mocks.repository.createRefreshToken.mockResolvedValue({});
     mocks.repository.updatePasswordHash.mockResolvedValue(true);
     mocks.repository.revokeRefreshTokenFamily.mockResolvedValue({ count: 1 });

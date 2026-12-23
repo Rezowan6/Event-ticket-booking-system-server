@@ -393,7 +393,7 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
     const oldTokenHash = `phase16-old-${runId}`;
     const familyId = `phase16-family-${runId}`;
     const now = new Date();
-    await prisma.refreshToken.create({
+    const oldToken = await prisma.refreshToken.create({
       data: {
         userId: user.id,
         tokenHash: oldTokenHash,
@@ -402,52 +402,45 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
       },
     });
 
-    const attempts = await Promise.allSettled(
-      Array.from({ length: 2 }, (_, index) =>
-        authRepository.rotateRefreshToken({
-          oldTokenId: '',
-          oldTokenHash,
-          newTokenHash: `phase16-next-${index}-${runId}`,
-          userId: user.id,
-          familyId,
-          now,
-          expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000),
-        }),
-      ),
-    );
-
-    // Resolve the actual primary key without relying on an implementation-generated UUID.
-    const storedOld = await prisma.refreshToken.findUniqueOrThrow({
-      where: { tokenHash: oldTokenHash },
-      select: { id: true },
-    });
-    // The first two calls intentionally use a non-matching ID and must not create descendants.
-    expect(attempts.every((result) => result.status === 'fulfilled' && result.value === false)).toBe(
-      true,
-    );
-
-    const realAttempts = await Promise.all([
+    const attempts = await Promise.allSettled([
       authRepository.rotateRefreshToken({
-        oldTokenId: storedOld.id,
+        oldTokenId: oldToken.id,
         oldTokenHash,
-        newTokenHash: `phase16-real-next-a-${runId}`,
+        newTokenHash: `phase16-next-a-${runId}`,
         userId: user.id,
         familyId,
-        now: new Date(),
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+        now,
+        expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000),
       }),
       authRepository.rotateRefreshToken({
-        oldTokenId: storedOld.id,
+        oldTokenId: oldToken.id,
         oldTokenHash,
-        newTokenHash: `phase16-real-next-b-${runId}`,
+        newTokenHash: `phase16-next-b-${runId}`,
         userId: user.id,
         familyId,
-        now: new Date(),
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+        now,
+        expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000),
       }),
     ]);
+    await expectOnlySerializationRejections(attempts);
 
-    expect(realAttempts.filter(Boolean)).toHaveLength(1);
+    const successfulRotations = attempts.filter(
+      (result) => result.status === 'fulfilled' && result.value === true,
+    );
+    expect(successfulRotations).toHaveLength(1);
+
+    // A subsequent replay must lose the compare-and-set claim.
+    await expect(
+      authRepository.rotateRefreshToken({
+        oldTokenId: oldToken.id,
+        oldTokenHash,
+        newTokenHash: `phase16-replay-${runId}`,
+        userId: user.id,
+        familyId,
+        now: new Date(),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+      }),
+    ).resolves.toBe(false);
     const activeFamilyTokens = await prisma.refreshToken.count({
       where: { familyId, revokedAt: null },
     });

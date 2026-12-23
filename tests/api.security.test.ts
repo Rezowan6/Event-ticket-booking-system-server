@@ -66,7 +66,7 @@ vi.mock('../src/modules/booking/booking.service.js', () => ({
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/utils/jwt.util.js';
 
-let server: Server;
+let server: Server | undefined;
 let baseUrl: string;
 
 const attendee = {
@@ -149,9 +149,10 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
       replayed: false,
     });
 
-    server = createApp().listen(0);
-    await once(server, 'listening');
-    const address = server.address();
+    const activeServer = createApp().listen(0);
+    server = activeServer;
+    await once(activeServer, 'listening');
+    const address = activeServer.address();
     if (!address || typeof address === 'string') {
       throw new Error('Test HTTP server did not bind to a TCP port');
     }
@@ -159,10 +160,11 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
   });
 
   afterAll(async () => {
-    if (!server) return;
-    server.closeAllConnections();
+    const activeServer = server;
+    if (!activeServer) return;
+    activeServer.closeAllConnections();
     await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
+      activeServer.close((error) => (error ? reject(error) : resolve()));
     });
   });
 

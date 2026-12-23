@@ -6,7 +6,7 @@ const TEST_SECRET = 'phase16-access-secret-with-at-least-32-characters';
 
 vi.mock('../src/configs/env.js', () => ({
   env: {
-    ACCESS_TOKEN_SECRET: TEST_SECRET,
+    ACCESS_TOKEN_SECRET: 'phase16-access-secret-with-at-least-32-characters',
     ACCESS_TOKEN_EXPIRES_IN: '1m',
   },
 }));
