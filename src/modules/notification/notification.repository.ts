@@ -30,7 +30,10 @@ export class NotificationRepository {
       where: {
         OR: [
           { status: 'PENDING', availableAt: { lte: now } },
-          { status: 'PROCESSING', lockedAt: { lte: staleBefore } },
+          {
+            status: 'PROCESSING',
+            OR: [{ lockedAt: null }, { lockedAt: { lte: staleBefore } }],
+          },
         ],
       },
       select: {
@@ -52,7 +55,10 @@ export class NotificationRepository {
       const lockCondition =
         candidate.status === 'PENDING'
           ? { status: 'PENDING' as const, availableAt: { lte: now } }
-          : { status: 'PROCESSING' as const, lockedAt: { lte: staleBefore } };
+          : {
+              status: 'PROCESSING' as const,
+              OR: [{ lockedAt: null }, { lockedAt: { lte: staleBefore } }],
+            };
 
       const result = await prisma.notificationOutbox.updateMany({
         where: { id: candidate.id, ...lockCondition },
