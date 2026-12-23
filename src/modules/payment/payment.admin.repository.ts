@@ -292,7 +292,11 @@ export class PaymentAdminRepository {
           data: { status: 'PAYMENT_REVIEW' },
         });
 
-        if (payment.count === 1 && booking.count === 1) {
+        if (payment.count !== booking.count) {
+          throw new Error('Booking and payment refund states became inconsistent');
+        }
+
+        if (payment.count === 1) {
           await tx.auditLog.create({
             data: {
               actorId,
