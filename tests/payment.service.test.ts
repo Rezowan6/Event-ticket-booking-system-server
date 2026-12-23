@@ -227,6 +227,21 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     expect(result.status).toBe('CANCELLED');
   });
 
+  it('does not release inventory while Stripe Session creation is in flight', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      payments: [{
+        ...checkoutContext.payments[0],
+        checkoutCreationStartedAt: fixedNow,
+      }],
+    });
+
+    await expect(paymentService.cancelCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(bookingRepositoryMocks.cancelPendingBooking).not.toHaveBeenCalled();
+    expect(stripeMocks.expireCheckoutSession).not.toHaveBeenCalled();
+  });
+
   it('does not release inventory when Stripe reports the Session is already complete', async () => {
     repositoryMocks.findCheckoutContext.mockResolvedValue({
       ...checkoutContext,
