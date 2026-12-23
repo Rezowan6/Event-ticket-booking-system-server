@@ -118,7 +118,7 @@ The server creates a Stripe-hosted Checkout Session after the booking reservatio
 | GET | `/bookings/me` | Authenticated buyer's own paginated bookings |
 | GET | `/bookings/:bookingId` | Authenticated booking owner only (regardless of their current role); includes booking and Payment statuses. |
 | POST | `/bookings/:bookingId/cancel` | Authenticated booking owner; backend first expires an open Stripe Checkout Session, then releases inventory. If Stripe reports the Session complete or cannot be reached, the booking remains reserved and the API returns a safe conflict/service-unavailable response. |
-| GET | `/payments/me` | Attendee's own paginated payments |
+| GET | `/payments/me?page=1&pageSize=10` | ATTENDEE; own paginated payment attempts with booking status, ticket/event snapshots and payment status; Stripe IDs/secrets are never returned |
 | GET | `/tickets/me` | ATTENDEE's own paginated issued-ticket history; secure QR payload only for active, paid, confirmed tickets |
 | GET | `/tickets/:ticketId` | ATTENDEE's own ticket detail; foreign ticket IDs return 404 |
 | GET | `/events/:eventId/tickets` | Event-owning ORGANIZER or ADMIN; paginated; ticket bearer code is never returned |
@@ -248,3 +248,8 @@ Check-in succeeds only when:
 A second scan, cancelled ticket, unpaid/unconfirmed booking, wrong event, non-owner organizer, or out-of-window scan cannot consume the ticket. Duplicate scans return HTTP 409. The ticket transition and `TICKET_CHECKED_IN` AuditLog entry commit atomically. Admin may inspect event tickets but cannot perform organizer check-in.
 
 No schema migration is needed: `IssuedTicket` already contains unique `ticketCode`, `status`, `checkedInAt`, and `checkedInBy`. No new runtime dependency is required; QR image rendering is a client presentation responsibility and the server exposes only the secure QR payload to its authenticated owner.
+
+
+### Payment history response notes
+
+`GET /payments/me` returns the authenticated attendee's Payment records in descending creation order with bounded pagination. Each item contains the payment ID/provider/status/amount/currency/timestamps and its related booking code/status plus ticket/event snapshots. The repository always scopes through `booking.buyerId = authenticated user ID`. Provider session IDs, PaymentIntent IDs, hosted Checkout URLs, webhook secrets and raw Stripe failure messages are excluded. Booking status and payment status remain separate fields; the endpoint never infers a successful booking from a browser redirect.
