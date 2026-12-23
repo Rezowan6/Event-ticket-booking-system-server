@@ -275,6 +275,30 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     expect(bookingRepositoryMocks.expirePendingBooking).not.toHaveBeenCalled();
   });
 
+  it('never releases inventory for an authentication failure during ambiguous recovery', async () => {
+    const expiredAt = new Date('2026-12-23T11:59:00.000Z');
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: expiredAt,
+      payments: [
+        {
+          ...checkoutContext.payments[0],
+          checkoutCreationStartedAt: new Date('2026-12-23T11:00:00.000Z'),
+          checkoutExpiresAt: expiredAt,
+        },
+      ],
+    });
+    stripeMocks.createCheckoutSession.mockRejectedValue(new Error('Stripe authentication failed'));
+    stripeMocks.isDefinitiveRequestError.mockReturnValue(true);
+
+    await expect(
+      paymentService.createCheckoutForBooking('booking-id', 'buyer-id'),
+    ).rejects.toMatchObject({ statusCode: 503 });
+
+    expect(bookingRepositoryMocks.failPendingBookingCheckout).not.toHaveBeenCalled();
+    expect(bookingRepositoryMocks.expirePendingBooking).not.toHaveBeenCalled();
+  });
+
   it('does not retry an ambiguous Checkout creation after the Stripe idempotency window', async () => {
     const oldAttemptAt = new Date(fixedNow.getTime() - 24 * 60 * 60_000);
     repositoryMocks.findCheckoutContext.mockResolvedValue({
