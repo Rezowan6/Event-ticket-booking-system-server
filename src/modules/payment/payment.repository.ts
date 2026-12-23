@@ -50,6 +50,8 @@ const checkoutContextSelect = {
       stripePaymentIntentId: true,
       checkoutCreationStartedAt: true,
       checkoutExpiresAt: true,
+      checkoutSuccessUrl: true,
+      checkoutCancelUrl: true,
     },
   },
 } satisfies Prisma.BookingSelect;
@@ -151,6 +153,8 @@ export class PaymentRepository {
     paymentId: string;
     now: Date;
     expiresAt: Date;
+    successUrl: string;
+    cancelUrl: string;
   }): Promise<Date | null> {
     return prisma.$transaction(
       async (tx) => {
@@ -160,6 +164,8 @@ export class PaymentRepository {
             status: true,
             stripeCheckoutSessionId: true,
             checkoutExpiresAt: true,
+            checkoutSuccessUrl: true,
+            checkoutCancelUrl: true,
           },
         });
 
@@ -196,6 +202,8 @@ export class PaymentRepository {
           data: {
             checkoutCreationStartedAt: input.now,
             checkoutExpiresAt,
+            checkoutSuccessUrl: currentPayment.checkoutSuccessUrl ?? input.successUrl,
+            checkoutCancelUrl: currentPayment.checkoutCancelUrl ?? input.cancelUrl,
           },
         });
 
