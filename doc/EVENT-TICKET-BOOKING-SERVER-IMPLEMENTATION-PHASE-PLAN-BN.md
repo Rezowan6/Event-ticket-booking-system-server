@@ -392,7 +392,7 @@ TRUST_PROXY=false
 | `RefreshToken` | `id`, `userId`, `tokenHash` unique, `familyId`, `expiresAt`, `revokedAt?`, `replacedByTokenHash?`, timestamps | Hashed refresh-token storage, rotation ও logout/reuse detection। |
 | `Event` | `id`, `organizerId`, `title`, `slug` unique, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, `status`, `imageUrl?`, timestamps | Organizer-owned event; required normalized category slug public discovery filter-এর জন্য ব্যবহৃত হবে। |
 | `TicketType` | `id`, `eventId`, `name`, `description?`, `priceAmount`, `currency`, `totalQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`, `salesStartAt?`, `salesEndAt?`, `isActive` | Event-এর ticket tier এবং inventory। |
-| `Booking` | `id`, `bookingCode` unique, `buyerId`, `status`, `totalAmount`, `currency`, `idempotencyKey?`, `holdExpiresAt?`, timestamps | Attendee-এর booking/checkout lifecycle। |
+| `Booking` | `id`, `bookingCode` unique, `buyerId`, `status`, `totalAmount`, `currency`, `idempotencyKey?`, `holdExpiresAt?`, `paymentReviewReason?`, `paymentReviewAt?`, `paymentReviewResolvedAt?`, timestamps | Attendee-এর booking/checkout lifecycle; late-payment/refund review metadata। |
 | `BookingItem` | `id`, `bookingId`, `ticketTypeId`, `ticketNameSnapshot`, `unitPriceSnapshot`, `quantity`, `lineTotal` | Booking-এর সময় ticket name/price snapshot। |
 | `Payment` | `id`, `bookingId`, `provider`, `status`, `amount`, `currency`, `stripeCheckoutSessionId` unique, `stripePaymentIntentId?` unique, `failureReason?`, timestamps | একাধিক payment attempt-এর record ও payment status। |
 | `IssuedTicket` | `id`, `ticketCode` unique, `bookingItemId`, `eventId`, `ownerId`, `status`, `checkedInAt?`, `checkedInBy?`, timestamps | Payment confirmed হওয়ার পর issue হওয়া individual ticket। |
@@ -462,7 +462,7 @@ Prisma migration-এ প্রয়োজন হলে PostgreSQL `CHECK` constrai
 
 ## 8. API Contract ও Role Matrix
 
-সব endpoint `/api/v1` prefix-এর অধীনে থাকবে। নিচের তালিকা implementation target; actual response consistent `ApiResponse` wrapper ব্যবহার করবে।
+সব endpoint `/api/v1` prefix-এর অধীনে থাকবে। এই repository-র canonical request/response/enum/pagination contract হলো `doc/API-CONTRACT.md`; client repository-তে একই file mirror রাখতে হবে। নিচের route table তার summary। সব success response `ApiResponse<T>` wrapper ব্যবহার করবে: `success`, `message`, `data`, optional pagination `meta`; error response-এ `success=false`, `message`, optional `code` ও `requestId` থাকবে।
 
 ### 8.1 Auth APIs
 
@@ -474,6 +474,8 @@ Prisma migration-এ প্রয়োজন হলে PostgreSQL `CHECK` constrai
 | `POST` | `/auth/refresh` | Refresh cookie + CSRF | Refresh token rotate করে নতুন access token। |
 | `POST` | `/auth/logout` | Auth/refresh cookie | Refresh token revoke ও cookie clear। |
 | `GET` | `/auth/me` | Authenticated | Current user ও role/status data। |
+
+`POST /auth/google` body exact `{ idToken: string }`। Register success-এ `data` হবে `PublicUser` (HTTP 201; session create হবে না)। Login, Google login ও refresh success-এ `data: { accessToken: string }`; refresh cookie server-set/rotate হবে। Client এরপর `GET /auth/me` call করে authoritative `PublicUser` নেবে। `GET /auth/me`-এর `data` সরাসরি `PublicUser`; logout-এর `data: { loggedOut: true }`। PublicUser-এ `id`, `name`, `email`, `role`, `status` ও safe profile timestamps থাকবে; password/token data থাকবে না。
 
 Optional: `POST /auth/forgot-password`, `POST /auth/reset-password`, email verification। Task-এর core login Google/password; এগুলো optional কিন্তু security/UX improvement।
 
@@ -523,8 +525,11 @@ Optional: `POST /auth/forgot-password`, `POST /auth/reset-password`, email verif
 | `GET` | `/admin/events` | Admin | All events, moderation view। |
 | `GET` | `/admin/bookings` | Admin | All bookings, status filters। |
 | `GET` | `/admin/payments` | Admin | All payments ও Stripe references/status। |
+| `POST` | `/admin/bookings/:bookingId/refund` | Admin | Eligible `PAYMENT_REVIEW` booking-এর full refund initiate; webhook confirmed না হওয়া পর্যন্ত `REFUND_PENDING`। |
 | `GET` | `/health` | Public/basic | Liveness। |
 | `GET` | `/health/ready` | Internal/optional protected | DB connectivity/readiness। |
+
+`POST /admin/bookings/:bookingId/refund` request body `{ reason: string }`; এটি full-refund-only MVP action এবং শুধু Admin ব্যবহার করবে। At minimum `PAYMENT_REVIEW` + Payment `SUCCEEDED` state eligible। Success-এ Booking ও Payment `REFUND_PENDING` হবে এবং response `data: { bookingId, bookingStatus: "REFUND_PENDING", paymentStatus: "REFUND_PENDING" }` ফেরত দেবে। Verified Stripe refund webhook ছাড়া `REFUNDED` mark করা যাবে না। Duplicate request/refund webhook idempotent হতে হবে; actor, reason ও transition `AuditLog`-এ থাকবে।
 
 Organizer dashboard-এর event/revenue query অবশ্যই `event.organizerId = currentUser.id` scope করবে। Attendee অন্য user-এর booking বা ticket দেখতে পারবে না।
 
@@ -555,7 +560,7 @@ Implementation rules:
 4. Sort stable করতে secondary `id`/`createdAt` sort থাকবে।
 5. Public response-এ শুধু `PUBLISHED` এবং sales/public visibility-তে থাকা event expose হবে।
 6. Search/filter Prisma query builder দিয়ে হবে। User string SQL fragment হিসেবে concatenate করা যাবে না।
-7. Response-এ `items`, `page`, `pageSize`, `totalItems`, `totalPages` থাকবে।
+7. Standard envelope অনুসারে response-এ current page-এর item array `data`-তে থাকবে; pagination `meta`-তে `page`, `pageSize`, `totalItems`, `totalPages` থাকবে। `data.items` নামে দ্বিতীয় wrapper ব্যবহার করা যাবে না।
 8. Data query ও count একই logical filter ব্যবহার করবে; optional transaction snapshot ব্যবহার করা যায়।
 9. Organizer/admin listing-এ role অনুযায়ী query scope হবে।
 
@@ -591,7 +596,7 @@ Implementation rules:
 
 ### 10.4 Google login
 
-1. Frontend Google Identity flow থেকে ID token backend-এ পাঠাবে।
+1. Frontend Google Identity flow থেকে `POST /auth/google`-এ `{ idToken: string }` body দিয়ে ID token পাঠাবে; এই property name canonical API contract।
 2. `google-auth-library` দিয়ে token signature, audience (`GOOGLE_CLIENT_ID`), issuer ও expiry verify করতে হবে।
 3. Google profile-এর `email_verified` true না হলে reject।
 4. `providerAccountId`-কে Google `sub` দিয়ে `OAuthAccount`-এ unique link করতে হবে।
@@ -677,6 +682,18 @@ Headers:
 Authorization: Bearer <access-token>
 Idempotency-Key: <unique-client-generated-value>
 ```
+
+Successful response হবে `ApiResponse<CreateCheckoutResponse>` এবং `data` shape exact:
+
+```ts
+interface CreateCheckoutResponse {
+  bookingId: string;
+  bookingCode: string;
+  checkoutUrl: string;
+}
+```
+
+Browser-এ `checkoutSessionId` ফেরত দেওয়া বাধ্যতামূলক নয়; client `checkoutUrl`-এ redirect করবে। একই idempotency key ও একই payload retry হলে existing booking/session result ফেরত দেবে; একই key-তে ভিন্ন payload এলে conflict দেবে।
 
 ### 12.2 Reservation transaction
 
@@ -830,7 +847,8 @@ Card-only test checkout দিয়ে initial demo scope ছোট রাখা �
 
 ### 13.8 Frontend success/cancel URL
 
-- Success page URL-এ `{CHECKOUT_SESSION_ID}` optional reference হিসেবে থাকতে পারে; frontend এই ID দিয়ে backend-এ booking status fetch করবে।
+- Success URL হবে `${FRONTEND_URL}/checkout/success?bookingId=${booking.id}&session_id={CHECKOUT_SESSION_ID}`; Cancel URL হবে `${FRONTEND_URL}/checkout/cancel?bookingId=${booking.id}`।
+- `bookingId` authenticated booking lookup reference; API ownership enforce করবে। `session_id` optional diagnostic/reference only, payment proof নয়। Client `GET /bookings/:bookingId` দিয়ে status fetch করবে।
 - Success redirect নিজে payment proof নয়। Backend webhook processing complete না হওয়া পর্যন্ত UI `Payment processing` দেখাতে পারে।
 - Cancel URL-এ ফিরে এলে booking pending থাকতে পারে; cancellation/expiry webhook বা cleanup job inventory release করবে।
 - Client request দিয়ে Stripe payment status fake করা যাবে না।
@@ -968,6 +986,8 @@ Status convention:
 
 Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error explicit map করতে হবে। Secret, SQL query, Stripe key, token বা raw internal error client-এ expose করা যাবে না।
 
+
+HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; unauthenticated বা blocked `401`; forbidden `403`; missing/non-disclosed resource `404`; inventory/state/idempotency conflict `409`; syntactically valid request কিন্তু domain rule violation `422`; rate limit `429`; unexpected failure `500`। Client এই codes অনুযায়ী form/action state দেখাবে; `409` বা `422`-এ blind retry করবে না।
 ---
 
 ## 18. Security & Reliability Checklist
@@ -1186,6 +1206,7 @@ Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error e
 - Organizer own-event counts/sales/revenue।
 - Admin global user/event/booking/payment stats।
 - Admin payment list/search/filter/status/date range/pagination।
+- `PAYMENT_REVIEW` booking detail এবং `POST /admin/bookings/:bookingId/refund` full-refund action; refund webhook না আসা পর্যন্ত status `REFUND_PENDING` থাকবে।
 - Currency-wise totals এবং gross/refund/net label।
 - Query performance এবং index review।
 
@@ -1435,7 +1456,7 @@ Implementation-এর সময় official documentation-এর current version �
 
 ## 26. Final Implementation Rule
 
-এই plan বাস্তবায়নের সময় প্রতিটি phase-এর আগে current repository state ও আগের phase-এর code review করতে হবে। Existing working logic অকারণে rewrite করা যাবে না। প্রতিটি phase-এ:
+এই plan বাস্তবায়নের সময় প্রতিটি phase-এর আগে current repository state, `doc/API-CONTRACT.md` এবং আগের phase-এর code review করতে হবে। Existing working logic অকারণে rewrite করা যাবে না। প্রতিটি phase-এ:
 
 1. আগে relevant files/readme/config/schema inspect।
 2. তারপর exact new/update file list এবং implementation plan।
