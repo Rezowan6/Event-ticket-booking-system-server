@@ -14,6 +14,7 @@ const gatewayMocks = vi.hoisted(() => ({
 }));
 const webhookRepositoryMocks = vi.hoisted(() => ({
   reconcileCheckoutSession: vi.fn(),
+  flagAmbiguousCheckoutForReview: vi.fn(),
 }));
 
 vi.mock('../src/modules/payment/payment.repository.js', () => ({
@@ -50,6 +51,7 @@ describe('StripeReconciliationService', () => {
       status: 'expired',
       payment_status: 'unpaid',
     });
+    webhookRepositoryMocks.flagAmbiguousCheckoutForReview.mockResolvedValue(true);
     webhookRepositoryMocks.reconcileCheckoutSession.mockResolvedValue({
       duplicate: false,
       outcome: 'BOOKING_EXPIRED',
@@ -63,6 +65,7 @@ describe('StripeReconciliationService', () => {
         bookingId: 'booking-id',
         stripeCheckoutSessionId: null,
         stripeReconciliationAttempts: 0,
+        checkoutCreationStartedAt: new Date(now.getTime() - 10 * 60_000),
         booking: { buyerId: 'buyer-id', holdExpiresAt: now },
       },
     ]);
@@ -78,6 +81,28 @@ describe('StripeReconciliationService', () => {
       now,
       new Date(now.getTime() + 5 * 60_000),
     );
+    expect(result).toMatchObject({ inspected: 1, reconciled: 1, failed: 0 });
+  });
+
+  it('moves unresolved old checkout creation to payment review instead of reusing an expired Stripe key', async () => {
+    repositoryMocks.listStripeReconciliationCandidates.mockResolvedValue([
+      {
+        id: 'payment-id',
+        bookingId: 'booking-id',
+        stripeCheckoutSessionId: null,
+        stripeReconciliationAttempts: 0,
+        checkoutCreationStartedAt: new Date(now.getTime() - 24 * 60 * 60_000),
+        booking: { buyerId: 'buyer-id', holdExpiresAt: new Date(now.getTime() - 1) },
+      },
+    ]);
+
+    const result = await stripeReconciliationService.reconcileDuePayments(now);
+
+    expect(webhookRepositoryMocks.flagAmbiguousCheckoutForReview).toHaveBeenCalledWith(
+      'payment-id',
+      now,
+    );
+    expect(paymentServiceMocks.createCheckoutForBooking).not.toHaveBeenCalled();
     expect(result).toMatchObject({ inspected: 1, reconciled: 1, failed: 0 });
   });
 
