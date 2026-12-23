@@ -117,7 +117,7 @@ The server creates a Stripe-hosted Checkout Session after the booking reservatio
 |---|---|---|
 | GET | `/bookings/me` | Authenticated buyer's own paginated bookings |
 | GET | `/bookings/:bookingId` | Authenticated booking owner only (regardless of their current role); includes booking and Payment statuses. |
-| POST | `/bookings/:bookingId/cancel` | Authenticated booking owner when policy permits |
+| POST | `/bookings/:bookingId/cancel` | Authenticated booking owner; backend first expires an open Stripe Checkout Session, then releases inventory. If Stripe reports the Session complete or cannot be reached, the booking remains reserved and the API returns a safe conflict/service-unavailable response. |
 | GET | `/payments/me` | Attendee's own paginated payments |
 | GET | `/tickets/me` | Attendee's own issued tickets |
 | GET | `/events/:eventId/tickets` | Event owner Organizer/Admin |
