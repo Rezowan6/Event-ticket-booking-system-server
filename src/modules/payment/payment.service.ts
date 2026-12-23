@@ -8,7 +8,6 @@ import { getStripeClient } from './gateways/stripe/stripe.client.js';
 import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
 import { paymentRepository } from './payment.repository.js';
 
-const STRIPE_MIN_SESSION_MINUTES = 30;
 const STRIPE_MAX_SESSION_MINUTES = 24 * 60;
 
 export interface CreateBookingCheckoutResult {
@@ -82,12 +81,9 @@ export class PaymentService {
     const expiresAt = new Date(
       booking.createdAt.getTime() + env.STRIPE_CHECKOUT_SESSION_MINUTES * 60_000,
     );
-    const minimumExpiry = now.getTime() + STRIPE_MIN_SESSION_MINUTES * 60_000;
     const maximumExpiry = now.getTime() + STRIPE_MAX_SESSION_MINUTES * 60_000;
-
-    if (expiresAt.getTime() < minimumExpiry || expiresAt.getTime() > maximumExpiry) {
-      await bookingRepository.expirePendingBooking(booking.id, now);
-      throw ApiError.conflict('Booking is too close to expiry to start Stripe Checkout');
+    if (expiresAt.getTime() > maximumExpiry) {
+      throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
     const holdExtended = await paymentRepository.extendBookingHold(
