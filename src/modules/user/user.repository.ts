@@ -1,5 +1,6 @@
 import { Prisma, type UserRole, type UserStatus } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
+import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
 import type { AdminUserListQuery, AdminUserMutationContext } from './user.interface.js';
 
 const publicUserSelect = {
@@ -53,7 +54,7 @@ export class UserRepository {
       [query.sortBy]: query.sortOrder,
     };
 
-    const skip = (query.page - 1) * query.pageSize;
+    const skip = getPaginationOffset(query.page, query.pageSize);
 
     const [users, totalItems] = await prisma.$transaction([
       prisma.user.findMany({
@@ -68,12 +69,7 @@ export class UserRepository {
 
     return {
       data: users,
-      meta: {
-        page: query.page,
-        pageSize: query.pageSize,
-        totalItems,
-        totalPages: Math.ceil(totalItems / query.pageSize),
-      },
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
     };
   }
 
