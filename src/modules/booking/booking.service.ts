@@ -7,11 +7,10 @@ import {
   getBookingHoldExpiresAt,
   isBookingHoldExpired,
 } from './booking.policy.js';
-import { bookingRepository } from './booking.repository.js';
+import { bookingRepository, type CreateBookingRepositoryResult } from './booking.repository.js';
 import type {
   BookingListQuery,
   CreateBookingInput,
-  CreateBookingRepositoryResult,
 } from './booking.interface.js';
 import { idempotencyKeySchema } from './booking.validation.js';
 
