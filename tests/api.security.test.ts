@@ -259,6 +259,20 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     expect(mocks.user.getMyProfile).not.toHaveBeenCalled();
   });
 
+  it('rejects requests from a CORS origin that is not exactly allowlisted', async () => {
+    const response = await request('/api/v1/auth/google', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3000.attacker.invalid',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ idToken: 'untrusted-token' }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(mocks.auth.googleLogin).not.toHaveBeenCalled();
+  });
+
   it('applies the authentication rate limit to repeated login attempts', async () => {
     const body = JSON.stringify({
       email: 'attendee@phase16.invalid',

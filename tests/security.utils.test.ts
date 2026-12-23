@@ -63,7 +63,9 @@ describe('JWT utilities', () => {
 
   it('rejects malformed and tampered tokens', () => {
     const signed = signAccessToken('user-123');
-    const tampered = `${signed.token.slice(0, -1)}${signed.token.endsWith('a') ? 'b' : 'a'}`;
+    const [header, payload, signature] = signed.token.split('.');
+    const changedPayload = `${payload!.slice(0, -1)}${payload!.endsWith('a') ? 'b' : 'a'}`;
+    const tampered = `${header}.${changedPayload}.${signature}`;
 
     expect(() => verifyAccessToken('not-a-jwt')).toThrow();
     expect(() => verifyAccessToken(tampered)).toThrow();

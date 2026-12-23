@@ -52,7 +52,7 @@ export class AuthRepository {
               email: data.email,
               role: 'ATTENDEE',
               status: 'ACTIVE',
-              emailVerifiedAt: new Date(),
+              emailVerifiedAt: data.emailIsAuthoritative ? new Date() : null,
             },
           });
         }
@@ -71,7 +71,7 @@ export class AuthRepository {
 
         // An authoritative Google email can verify the matched account
         // without changing its password, role, or account status.
-        if (!user.emailVerifiedAt) {
+        if (data.emailIsAuthoritative && !user.emailVerifiedAt) {
           user = await tx.user.update({
             where: {
               id: user.id,

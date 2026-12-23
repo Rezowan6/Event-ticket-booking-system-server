@@ -35,7 +35,7 @@ function runCsrf(headers: Record<string, string | undefined>) {
 function runAuthentication(authorization?: string) {
   const request = {
     headers: authorization ? { authorization } : {},
-  } as Request;
+  } as unknown as Request;
 
   return new Promise<{ error: unknown; request: Request }>((resolve) => {
     void authenticate(request, {} as Response, (error?: unknown) => {

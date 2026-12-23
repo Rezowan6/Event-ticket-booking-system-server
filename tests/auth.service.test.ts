@@ -210,6 +210,35 @@ describe('AuthService security and session lifecycle', () => {
     expect(mocks.repository.rotateRefreshToken).not.toHaveBeenCalled();
   });
 
+  it('rejects refresh tokens whose expiry is equal to the current time', async () => {
+    const expiresAt = new Date('2026-12-23T12:00:00.000Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(expiresAt);
+    mocks.repository.findRefreshTokenByHash.mockResolvedValue({
+      ...refreshRecord,
+      expiresAt,
+    });
+
+    try {
+      await expect(authService.refresh('old-refresh-token')).rejects.toMatchObject({
+        statusCode: 401,
+        message: 'Refresh token expired',
+      });
+      expect(mocks.repository.revokeRefreshTokenByHash).toHaveBeenCalledWith('old-hash');
+      expect(mocks.repository.rotateRefreshToken).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('revokes a refresh-token family on logout', async () => {
+    mocks.repository.findRefreshTokenByHash.mockResolvedValue(refreshRecord);
+
+    await authService.logout('old-refresh-token');
+
+    expect(mocks.repository.revokeRefreshTokenFamily).toHaveBeenCalledWith('family-1');
+  });
+
   it('requires login before linking a non-authoritative Google email to an existing user', async () => {
     mocks.googleVerify.mockResolvedValue({
       providerAccountId: 'google-subject-2',

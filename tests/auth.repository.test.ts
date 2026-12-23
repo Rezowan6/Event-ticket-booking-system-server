@@ -147,7 +147,7 @@ describe('AuthRepository account linking and refresh token concurrency', () => {
         email: newUser.email,
         role: 'ATTENDEE',
         status: 'ACTIVE',
-        emailVerifiedAt: expect.any(Date),
+        emailVerifiedAt: null,
       },
     });
     expect(mocks.oauthCreate).toHaveBeenCalled();
