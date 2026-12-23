@@ -115,8 +115,8 @@ Phase 10 does not return a fake `checkoutUrl` and does not mark a booking paid. 
 | Method | Route | Access / contract |
 |---|---|---|
 | GET | `/bookings/me` | Attendee's own paginated bookings |
-| GET | `/bookings/:bookingId` | Phase 10: owning Attendee only; includes booking and Payment statuses. Additional Organizer/Admin scoped access requires a later phase. |
-| POST | `/bookings/:bookingId/cancel` | Booking owner when policy permits |
+| GET | `/bookings/:bookingId` | Authenticated booking owner only (regardless of their current role); includes booking and Payment statuses. |
+| POST | `/bookings/:bookingId/cancel` | Authenticated booking owner when policy permits |
 | GET | `/payments/me` | Attendee's own paginated payments |
 | GET | `/tickets/me` | Attendee's own issued tickets |
 | GET | `/events/:eventId/tickets` | Event owner Organizer/Admin |
