@@ -30,6 +30,7 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional().default(''),
   STRIPE_MODE: z.enum(['test', 'live']).default('test'),
   STRIPE_CURRENCY: z.string().default('usd'),
+  STRIPE_CHECKOUT_SESSION_MINUTES: z.coerce.number().int().min(30).max(1440).default(60),
 
   BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(30),
   MAX_TICKETS_PER_BOOKING: z.coerce.number().int().positive().default(10),
