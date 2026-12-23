@@ -26,7 +26,11 @@ export const createTicketTypeBodySchema = z
     name: z.string().trim().min(2).max(120),
     description: z.string().trim().max(5_000).optional(),
     priceAmount: moneyAmountSchema,
-    currency: z.string().trim().toLowerCase().regex(/^[a-z]{3}$/, 'Currency must be a 3-letter ISO code'),
+    currency: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z]{3}$/, 'Currency must be a 3-letter ISO code'),
     totalQuantity: quantitySchema,
     salesStartAt: dateTimeSchema.optional(),
     salesEndAt: dateTimeSchema.optional(),
@@ -39,7 +43,12 @@ export const updateTicketTypeBodySchema = z
     name: z.string().trim().min(2).max(120).optional(),
     description: z.string().trim().max(5_000).nullable().optional(),
     priceAmount: moneyAmountSchema.optional(),
-    currency: z.string().trim().toLowerCase().regex(/^[a-z]{3}$/, 'Currency must be a 3-letter ISO code').optional(),
+    currency: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z]{3}$/, 'Currency must be a 3-letter ISO code')
+      .optional(),
     totalQuantity: quantitySchema.optional(),
     salesStartAt: dateTimeSchema.nullable().optional(),
     salesEndAt: dateTimeSchema.nullable().optional(),
