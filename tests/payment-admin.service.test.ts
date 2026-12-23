@@ -34,7 +34,9 @@ describe('PaymentAdminService', () => {
     const result = { data: [], meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 } };
     repositoryMocks.listPayments.mockResolvedValue(result);
 
-    await expect(paymentAdminService.listPayments({ page: 1, pageSize: 10 })).resolves.toBe(result);
+    await expect(
+      paymentAdminService.listPayments({ page: 1, pageSize: 10 }),
+    ).resolves.toBe(result);
   });
 
   it('does not expose Stripe PaymentIntent identifiers in payment-review details', async () => {
