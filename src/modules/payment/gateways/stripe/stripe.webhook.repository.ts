@@ -1,0 +1,540 @@
+import { randomBytes } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import Stripe from 'stripe';
+import { prisma } from '../../../../database/prisma.js';
+import { isPrismaError } from '../../../../utils/prisma.util.js';
+
+type WebhookOutcome =
+  | 'PAYMENT_CONFIRMED'
+  | 'PAYMENT_REVIEW'
+  | 'BOOKING_EXPIRED'
+  | 'BOOKING_CANCELLED'
+  | 'PAYMENT_FAILED'
+  | 'REFUND_CONFIRMED'
+  | 'IGNORED'
+  | 'DUPLICATE'
+  | 'MODE_MISMATCH'
+  | 'PAYMENT_NOT_FOUND'
+  | 'PAYLOAD_MISMATCH'
+  | 'AWAITING_ASYNC_PAYMENT';
+
+type WebhookResult = { duplicate: boolean; outcome: WebhookOutcome };
+
+type CheckoutSessionEvent =
+  | Stripe.CheckoutSessionCompletedEvent
+  | Stripe.CheckoutSessionAsyncPaymentSucceededEvent
+  | Stripe.CheckoutSessionAsyncPaymentFailedEvent
+  | Stripe.CheckoutSessionExpiredEvent;
+
+const paymentInclude = {
+  booking: {
+    include: {
+      items: {
+        orderBy: [{ ticketTypeId: 'asc' as const }, { id: 'asc' as const }],
+        include: {
+          ticketType: {
+            select: { eventId: true },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.PaymentInclude;
+
+type PaymentWithBooking = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
+
+export class StripeWebhookRepository {
+  async processEvent(event: Stripe.Event, now = new Date()): Promise<WebhookResult> {
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const webhookRecord = await tx.stripeWebhookEvent.create({
+            data: {
+              stripeEventId: event.id,
+              eventType: event.type,
+              processingStatus: 'RECEIVED',
+            },
+            select: { id: true },
+          });
+
+          let outcome: WebhookOutcome;
+          if (event.livemode !== undefined && event.livemode !== this.expectedLiveMode()) {
+            outcome = 'MODE_MISMATCH';
+            await tx.stripeWebhookEvent.update({
+              where: { id: webhookRecord.id },
+              data: { processingStatus: 'FAILED' },
+            });
+            return { duplicate: false, outcome };
+          }
+
+          switch (event.type) {
+            case 'checkout.session.completed':
+            case 'checkout.session.async_payment_succeeded':
+            case 'checkout.session.async_payment_failed':
+            case 'checkout.session.expired':
+              outcome = await this.processCheckoutSessionEvent(
+                tx,
+                event as CheckoutSessionEvent,
+                now,
+              );
+              break;
+            case 'payment_intent.payment_failed':
+              outcome = await this.processPaymentIntentFailure(
+                tx,
+                event.data.object as Stripe.PaymentIntent,
+              );
+              break;
+            case 'charge.refunded':
+              outcome = await this.processChargeRefund(
+                tx,
+                event.data.object as Stripe.Charge,
+                now,
+              );
+              break;
+            default:
+              outcome = 'IGNORED';
+          }
+
+          await tx.stripeWebhookEvent.update({
+            where: { id: webhookRecord.id },
+            data: {
+              processingStatus: 'PROCESSED',
+              processedAt: now,
+            },
+          });
+
+          return { duplicate: false, outcome };
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          maxWait: 5_000,
+          timeout: 15_000,
+        },
+      );
+    } catch (error) {
+      if (isPrismaError(error, 'P2002')) {
+        const existing = await prisma.stripeWebhookEvent.findUnique({
+          where: { stripeEventId: event.id },
+          select: { processingStatus: true },
+        });
+
+        if (existing?.processingStatus === 'PROCESSED') {
+          return { duplicate: true, outcome: 'DUPLICATE' };
+        }
+
+        if (existing?.processingStatus === 'FAILED') {
+          return { duplicate: true, outcome: 'DUPLICATE' };
+        }
+      }
+      throw error;
+    }
+  }
+
+  private expectedLiveMode(): boolean {
+    // Stripe event livemode is checked against the key mode by the webhook service.
+    return false;
+  }
+
+  private async processCheckoutSessionEvent(
+    tx: Prisma.TransactionClient,
+    event: CheckoutSessionEvent,
+    now: Date,
+  ): Promise<WebhookOutcome> {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const paymentId = session.metadata?.paymentId;
+    const bookingId = session.metadata?.bookingId;
+
+    if (!paymentId || !bookingId || session.client_reference_id !== bookingId) {
+      return 'PAYLOAD_MISMATCH';
+    }
+
+    const payment = await tx.payment.findUnique({
+      where: { id: paymentId },
+      include: paymentInclude,
+    });
+
+    if (!payment) return 'PAYMENT_NOT_FOUND';
+
+    const mismatch =
+      payment.bookingId !== bookingId ||
+      payment.booking.id !== bookingId ||
+      payment.provider !== 'stripe' ||
+      payment.amount !== session.amount_total ||
+      payment.currency.toLowerCase() !== (session.currency ?? '').toLowerCase() ||
+      session.mode !== 'payment' ||
+      (payment.stripeCheckoutSessionId !== null &&
+        payment.stripeCheckoutSessionId !== session.id) ||
+      (payment.stripePaymentIntentId !== null &&
+        payment.stripePaymentIntentId !== this.getPaymentIntentId(session.payment_intent));
+
+    if (mismatch) {
+      await tx.auditLog.create({
+        data: {
+          actorId: null,
+          action: 'STRIPE_WEBHOOK_PAYLOAD_MISMATCH',
+          entityType: 'PAYMENT',
+          entityId: payment.id,
+          metadata: {
+            stripeEventId: event.id,
+            stripeSessionId: session.id,
+            bookingId,
+            expectedAmount: payment.amount,
+            receivedAmount: session.amount_total,
+            expectedCurrency: payment.currency,
+            receivedCurrency: session.currency,
+          },
+        },
+      });
+      return 'PAYLOAD_MISMATCH';
+    }
+
+    const paymentIntentId = this.getPaymentIntentId(session.payment_intent);
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        stripeCheckoutSessionId: session.id,
+        ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+      },
+    });
+
+    if (event.type === 'checkout.session.expired') {
+      return this.expirePendingBooking(tx, payment, now, 'Stripe Checkout Session expired');
+    }
+
+    if (event.type === 'checkout.session.async_payment_failed') {
+      return this.failPendingBooking(tx, payment, now, 'Stripe asynchronous payment failed');
+    }
+
+    if (session.payment_status !== 'paid') {
+      return 'AWAITING_ASYNC_PAYMENT';
+    }
+
+    if (payment.status === 'SUCCEEDED') return 'PAYMENT_CONFIRMED';
+
+    return this.confirmOrReviewPayment(tx, payment, now);
+  }
+
+  private getPaymentIntentId(
+    paymentIntent: string | Stripe.PaymentIntent | null,
+  ): string | null {
+    if (!paymentIntent) return null;
+    return typeof paymentIntent === 'string' ? paymentIntent : paymentIntent.id;
+  }
+
+  private async confirmOrReviewPayment(
+    tx: Prisma.TransactionClient,
+    payment: PaymentWithBooking,
+    now: Date,
+  ): Promise<WebhookOutcome> {
+    const booking = payment.booking;
+
+    if (booking.status === 'PENDING_PAYMENT' && booking.holdExpiresAt && booking.holdExpiresAt > now) {
+      if (booking.items.length === 0) {
+        throw new Error('Cannot fulfill a booking without booking items');
+      }
+
+      for (const item of booking.items) {
+        const moved = await tx.ticketType.updateMany({
+          where: {
+            id: item.ticketTypeId,
+            eventId: item.ticketType.eventId,
+            reservedQuantity: { gte: item.quantity },
+          },
+          data: {
+            reservedQuantity: { decrement: item.quantity },
+            soldQuantity: { increment: item.quantity },
+          },
+        });
+
+        if (moved.count !== 1) {
+          throw new Error('Reserved inventory invariant violated during payment fulfillment');
+        }
+      }
+
+      const tickets = booking.items.flatMap((item) =>
+        Array.from({ length: item.quantity }, () => ({
+          ticketCode: randomBytes(32).toString('hex'),
+          bookingItemId: item.id,
+          eventId: item.ticketType.eventId,
+          ownerId: booking.buyerId,
+        })),
+      );
+
+      await tx.issuedTicket.createMany({ data: tickets });
+
+      const confirmed = await tx.booking.updateMany({
+        where: { id: booking.id, status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } },
+        data: { status: 'CONFIRMED' },
+      });
+      if (confirmed.count !== 1) {
+        throw new Error('Booking state changed during payment fulfillment');
+      }
+
+      await tx.payment.updateMany({
+        where: { id: payment.id, status: { in: ['PENDING', 'FAILED'] } },
+        data: { status: 'SUCCEEDED', failureReason: null },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: booking.buyerId,
+          action: 'BOOKING_PAYMENT_CONFIRMED',
+          entityType: 'BOOKING',
+          entityId: booking.id,
+          metadata: {
+            paymentId: payment.id,
+            stripeCheckoutSessionId: payment.stripeCheckoutSessionId,
+            issuedTicketCount: tickets.length,
+            totalAmount: payment.amount,
+            currency: payment.currency,
+          },
+        },
+      });
+
+      return 'PAYMENT_CONFIRMED';
+    }
+
+    if (booking.status === 'PENDING_PAYMENT') {
+      await this.releaseReservedInventory(tx, booking.items);
+    }
+
+    const review = await tx.booking.updateMany({
+      where: {
+        id: booking.id,
+        status: { in: ['PENDING_PAYMENT', 'EXPIRED', 'CANCELLED'] },
+      },
+      data: {
+        status: 'PAYMENT_REVIEW',
+        paymentReviewReason: 'LATE_PAYMENT_AFTER_RELEASE',
+        paymentReviewAt: now,
+        paymentReviewResolvedAt: null,
+      },
+    });
+
+    await tx.payment.updateMany({
+      where: { id: payment.id, status: { not: 'REFUNDED' } },
+      data: { status: 'SUCCEEDED', failureReason: null },
+    });
+
+    if (review.count === 1) {
+      await tx.auditLog.create({
+        data: {
+          actorId: null,
+          action: 'LATE_PAYMENT_REQUIRES_REVIEW',
+          entityType: 'BOOKING',
+          entityId: booking.id,
+          metadata: {
+            paymentId: payment.id,
+            stripeCheckoutSessionId: payment.stripeCheckoutSessionId,
+            previousBookingStatus: booking.status,
+            reason: 'LATE_PAYMENT_AFTER_RELEASE',
+            amount: payment.amount,
+            currency: payment.currency,
+          },
+        },
+      });
+    }
+
+    return 'PAYMENT_REVIEW';
+  }
+
+  private async expirePendingBooking(
+    tx: Prisma.TransactionClient,
+    payment: PaymentWithBooking,
+    now: Date,
+    reason: string,
+  ): Promise<WebhookOutcome> {
+    const booking = payment.booking;
+    if (booking.status !== 'PENDING_PAYMENT' || payment.status !== 'PENDING') {
+      return 'IGNORED';
+    }
+
+    await this.releaseReservedInventory(tx, booking.items);
+    const updated = await tx.booking.updateMany({
+      where: { id: booking.id, status: 'PENDING_PAYMENT' },
+      data: { status: 'EXPIRED' },
+    });
+    if (updated.count !== 1) throw new Error('Booking state changed during expiry processing');
+
+    await tx.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
+      data: { status: 'EXPIRED', failureReason: reason },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: null,
+        action: 'BOOKING_EXPIRED',
+        entityType: 'BOOKING',
+        entityId: booking.id,
+        metadata: { paymentId: payment.id, reason, source: 'STRIPE_WEBHOOK' },
+      },
+    });
+
+    return 'BOOKING_EXPIRED';
+  }
+
+  private async failPendingBooking(
+    tx: Prisma.TransactionClient,
+    payment: PaymentWithBooking,
+    now: Date,
+    reason: string,
+  ): Promise<WebhookOutcome> {
+    const booking = payment.booking;
+    if (booking.status !== 'PENDING_PAYMENT' || payment.status !== 'PENDING') {
+      return 'IGNORED';
+    }
+
+    const expired = !booking.holdExpiresAt || booking.holdExpiresAt <= now;
+    await this.releaseReservedInventory(tx, booking.items);
+
+    const nextBookingStatus = expired ? 'EXPIRED' : 'CANCELLED';
+    const nextPaymentStatus = expired ? 'EXPIRED' : 'FAILED';
+
+    const updated = await tx.booking.updateMany({
+      where: { id: booking.id, status: 'PENDING_PAYMENT' },
+      data: { status: nextBookingStatus },
+    });
+    if (updated.count !== 1) throw new Error('Booking state changed during failed payment processing');
+
+    await tx.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING' },
+      data: { status: nextPaymentStatus, failureReason: reason },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: null,
+        action: expired ? 'BOOKING_EXPIRED' : 'BOOKING_PAYMENT_FAILED',
+        entityType: 'BOOKING',
+        entityId: booking.id,
+        metadata: { paymentId: payment.id, reason, source: 'STRIPE_WEBHOOK' },
+      },
+    });
+
+    return expired ? 'BOOKING_EXPIRED' : 'BOOKING_CANCELLED';
+  }
+
+  private async releaseReservedInventory(
+    tx: Prisma.TransactionClient,
+    items: PaymentWithBooking['booking']['items'],
+  ): Promise<void> {
+    for (const item of items) {
+      const released = await tx.ticketType.updateMany({
+        where: {
+          id: item.ticketTypeId,
+          reservedQuantity: { gte: item.quantity },
+        },
+        data: {
+          reservedQuantity: { decrement: item.quantity },
+          availableQuantity: { increment: item.quantity },
+        },
+      });
+
+      if (released.count !== 1) {
+        throw new Error('Reserved inventory invariant violated during webhook release');
+      }
+    }
+  }
+
+  private async processPaymentIntentFailure(
+    tx: Prisma.TransactionClient,
+    intent: Stripe.PaymentIntent,
+  ): Promise<WebhookOutcome> {
+    const payment = await tx.payment.findFirst({
+      where: {
+        OR: [
+          { stripePaymentIntentId: intent.id },
+          ...(intent.metadata?.paymentId ? [{ id: intent.metadata.paymentId }] : []),
+        ],
+      },
+      select: { id: true, status: true },
+    });
+
+    if (!payment) return 'PAYMENT_NOT_FOUND';
+    if (payment.status !== 'PENDING') return 'IGNORED';
+
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        failureReason: intent.last_payment_error?.message?.slice(0, 2_000) ??
+          'Stripe PaymentIntent reported a failed payment',
+      },
+    });
+
+    return 'PAYMENT_FAILED';
+  }
+
+  private async processChargeRefund(
+    tx: Prisma.TransactionClient,
+    charge: Stripe.Charge,
+    now: Date,
+  ): Promise<WebhookOutcome> {
+    const paymentIntentId = this.getPaymentIntentId(charge.payment_intent);
+    if (!paymentIntentId) return 'PAYMENT_NOT_FOUND';
+
+    const payment = await tx.payment.findUnique({
+      where: { stripePaymentIntentId: paymentIntentId },
+      include: paymentInclude,
+    });
+
+    if (!payment) return 'PAYMENT_NOT_FOUND';
+    if (charge.amount_refunded < payment.amount || !charge.refunded) {
+      await tx.auditLog.create({
+        data: {
+          actorId: null,
+          action: 'PARTIAL_REFUND_REQUIRES_REVIEW',
+          entityType: 'PAYMENT',
+          entityId: payment.id,
+          metadata: {
+            stripeChargeId: charge.id,
+            amount: charge.amount,
+            amountRefunded: charge.amount_refunded,
+            expectedAmount: payment.amount,
+          },
+        },
+      });
+      return 'IGNORED';
+    }
+
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: { status: 'REFUNDED' },
+    });
+
+    if (payment.booking.status === 'CONFIRMED' || payment.booking.status === 'REFUND_PENDING') {
+      await tx.booking.update({
+        where: { id: payment.booking.id },
+        data: {
+          status: 'REFUNDED',
+          paymentReviewResolvedAt: now,
+        },
+      });
+      await tx.issuedTicket.updateMany({
+        where: {
+          bookingItem: { bookingId: payment.booking.id },
+          status: 'ACTIVE',
+        },
+        data: { status: 'CANCELLED' },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: null,
+        action: 'PAYMENT_REFUND_CONFIRMED',
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        metadata: {
+          stripeChargeId: charge.id,
+          amountRefunded: charge.amount_refunded,
+          currency: charge.currency,
+        },
+      },
+    });
+
+    return 'REFUND_CONFIRMED';
+  }
+}
+
+export const stripeWebhookRepository = new StripeWebhookRepository();
