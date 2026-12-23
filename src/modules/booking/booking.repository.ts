@@ -409,6 +409,15 @@ export class BookingRepository {
         return { kind: 'CHECKOUT_IN_PROGRESS' };
       }
 
+      if (
+        action === 'EXPIRED' &&
+        current.payments.some(
+          (payment) => payment.stripeCheckoutSessionId || payment.checkoutCreationStartedAt,
+        )
+      ) {
+        return { kind: 'CHECKOUT_IN_PROGRESS' };
+      }
+
       const expired =
         current.holdExpiresAt === null || current.holdExpiresAt.getTime() <= now.getTime();
 
@@ -506,6 +515,14 @@ export class BookingRepository {
       where: {
         status: 'PENDING_PAYMENT',
         OR: [{ holdExpiresAt: null }, { holdExpiresAt: { lte: now } }],
+        payments: {
+          none: {
+            OR: [
+              { stripeCheckoutSessionId: { not: null } },
+              { checkoutCreationStartedAt: { not: null } },
+            ],
+          },
+        },
       },
       select: { id: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
