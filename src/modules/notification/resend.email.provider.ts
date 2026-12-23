@@ -2,6 +2,7 @@ import { env } from '../../configs/env.js';
 
 export interface SendEmailInput {
   to: string;
+  idempotencyKey: string;
   subject: string;
   html: string;
   text: string;
@@ -24,6 +25,7 @@ export class ResendEmailProvider {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        'Idempotency-Key': input.idempotencyKey,
       },
       body: JSON.stringify({
         from,
