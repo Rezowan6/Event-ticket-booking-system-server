@@ -245,6 +245,82 @@ export class PaymentService {
     };
   }
 
+  async cancelCheckoutForBooking(bookingId: string, buyerId: string) {
+    const now = new Date();
+    const booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
+    if (!booking) throw ApiError.notFound('Booking not found');
+
+    if (booking.status !== 'PENDING_PAYMENT') {
+      throw ApiError.conflict('Only a pending payment booking can be cancelled');
+    }
+
+    if (isBookingHoldExpired(booking.holdExpiresAt, now)) {
+      await bookingRepository.expirePendingBooking(booking.id, now);
+      throw ApiError.conflict('Booking hold has already expired');
+    }
+
+    const payment = booking.payments[0];
+    if (booking.payments.length !== 1 || !payment || payment.status !== 'PENDING') {
+      throw ApiError.conflict('Booking payment is not cancellable');
+    }
+
+    if (!payment.stripeCheckoutSessionId && payment.stripeCheckoutSessionUrl) {
+      logger.error(
+        { bookingId, paymentId: payment.id },
+        'Checkout URL exists without its Stripe Session ID',
+      );
+      throw ApiError.serviceUnavailable('Checkout session is being reconciled');
+    }
+
+    if (payment.stripeCheckoutSessionId) {
+      let session: Stripe.Checkout.Session;
+      try {
+        session = await stripeGateway.expireCheckoutSession(payment.stripeCheckoutSessionId);
+      } catch (expireError) {
+        try {
+          session = await stripeGateway.retrieveCheckoutSession(
+            payment.stripeCheckoutSessionId,
+          );
+        } catch (retrieveError) {
+          logger.error(
+            {
+              err: retrieveError,
+              expireError,
+              bookingId,
+              paymentId: payment.id,
+              stripeSessionId: payment.stripeCheckoutSessionId,
+            },
+            'Unable to determine Stripe Checkout Session state during cancellation',
+          );
+          throw ApiError.serviceUnavailable(
+            'Unable to safely cancel Checkout right now. Please retry',
+          );
+        }
+      }
+
+      if (session.status === 'complete') {
+        throw ApiError.conflict('Payment is already being processed; booking cannot be cancelled');
+      }
+
+      if (session.status !== 'expired') {
+        throw ApiError.serviceUnavailable(
+          'Stripe Checkout could not be safely expired. Please retry',
+        );
+      }
+    }
+
+    const result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
+    if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Booking not found');
+    if (result.kind === 'NOT_PENDING') {
+      throw ApiError.conflict('Booking is no longer awaiting payment');
+    }
+    if (result.kind === 'NOT_DUE') {
+      throw ApiError.conflict('Booking cancellation could not be completed');
+    }
+
+    return result.booking;
+  }
+
   private assertSafeCheckoutUrl(value: string): void {
     let parsed: URL;
     try {
