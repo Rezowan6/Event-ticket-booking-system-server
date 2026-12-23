@@ -120,8 +120,8 @@ export class PaymentService {
 
       const refreshedPayment = booking.payments[0];
       if (
-        refreshedPayment?.stripeCheckoutSessionId ||
-        refreshedPayment?.stripeCheckoutSessionUrl
+        refreshedPayment &&
+        (refreshedPayment.stripeCheckoutSessionId || refreshedPayment.stripeCheckoutSessionUrl)
       ) {
         if (
           !refreshedPayment.stripeCheckoutSessionId ||
