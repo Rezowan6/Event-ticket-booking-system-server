@@ -1,6 +1,7 @@
 import { TicketStatus } from '@prisma/client';
 import { z } from 'zod';
 import { eventIdParamsSchema } from '../../utils/validation.util.js';
+export { eventIdParamsSchema };
 
 export const ticketIdParamsSchema = z.object({ ticketId: z.string().uuid() }).strict();
 
