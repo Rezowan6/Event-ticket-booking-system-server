@@ -20,6 +20,10 @@ vi.mock('../src/modules/payment/gateways/stripe/stripe.gateway.js', () => ({
   stripeGateway: gatewayMocks,
 }));
 
+vi.mock('../src/modules/payment/gateways/stripe/stripe.client.js', () => ({
+  getStripeClient: vi.fn(),
+}));
+
 import { paymentAdminService } from '../src/modules/payment/payment.admin.service.js';
 
 describe('PaymentAdminService', () => {
