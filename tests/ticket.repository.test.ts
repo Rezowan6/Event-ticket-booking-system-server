@@ -48,7 +48,12 @@ const checkedIn = {
   id: 'ticket-id',
   status: 'USED',
   checkedInAt: input.now,
-  event: { id: input.eventId, title: 'Test Event', startsAt: event.startsAt, endsAt: event.endsAt },
+  event: {
+    id: input.eventId,
+    title: 'Test Event',
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+  },
   owner: { id: 'attendee-id', name: 'Attendee', email: 'attendee@example.com' },
   bookingItem: {
     ticketNameSnapshot: 'General Admission',
@@ -133,17 +138,18 @@ describe('TicketRepository.checkIn', () => {
   it(
     'does not consume tickets when booking is not confirmed or payment is not successful',
     async () => {
-    prismaMocks.ticketFindFirst.mockResolvedValue({
-      ...ticket,
-      bookingItem: {
-        ...ticket.bookingItem,
-        booking: { ...ticket.bookingItem.booking, payments: [] },
-      },
-    });
+      prismaMocks.ticketFindFirst.mockResolvedValue({
+        ...ticket,
+        bookingItem: {
+          ...ticket.bookingItem,
+          booking: { ...ticket.bookingItem.booking, payments: [] },
+        },
+      });
 
-    const result = await ticketRepository.checkIn(input);
+      const result = await ticketRepository.checkIn(input);
 
-    expect(result).toEqual({ kind: 'PAYMENT_NOT_SUCCEEDED' });
-    expect(prismaMocks.ticketUpdateMany).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ kind: 'PAYMENT_NOT_SUCCEEDED' });
+      expect(prismaMocks.ticketUpdateMany).not.toHaveBeenCalled();
+    },
+  );
 });
