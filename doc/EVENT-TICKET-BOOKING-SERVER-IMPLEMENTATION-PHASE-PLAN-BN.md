@@ -1470,3 +1470,22 @@ Implementation-এর সময় official documentation-এর current version �
 6. Phase acceptance checklist pass হলে commit এবং next phase।
 
 **Definition of Done:** Feature শুধু happy path-এ কাজ করলেই complete নয়। Validation, authorization, ownership, database constraints, duplicate requests, provider failure, concurrency, empty/error state, logging, tests ও README coverage যাচাই না করা পর্যন্ত phase complete ঘোষণা করা যাবে না।
+
+
+---
+
+## Phase 9 Implementation Notes — Public Event Discovery
+
+**Implemented in the Event module** (existing module extended; no duplicate module or pagination utility introduced).
+
+- Public endpoint: `GET /api/v1/events`.
+- Search: case-insensitive substring across title, description, venue and city.
+- Filters: exact case-insensitive city, shared category allowlist, inclusive event-start date range, and optional currently available/sales-active ticket filter.
+- Sort: allowlist `startsAt | createdAt | title`; stable `id ASC` tie-breaker.
+- Pagination: page 1–10000, pageSize 1–50, defaults 1 and 12.
+- Public response uses a dedicated Prisma select and excludes organizerId, internal status and organizer relation.
+- Count and list share one where object and execute under PostgreSQL Repeatable Read.
+- Tests cover query defaults, normalization, invalid input, filters, stable sort, pagination and availability criteria.
+- No new runtime/development dependency and no schema migration are required; existing event indexes are reused.
+
+**Local verification remains mandatory:** run typecheck, lint, full tests and build against the checked-out branch before declaring Phase 9 complete.
