@@ -41,6 +41,13 @@ vi.mock('../src/modules/payment/gateways/stripe/stripe.gateway.js', () => ({
   },
 }));
 
+const webhookMocks = vi.hoisted(() => ({
+  reconcileCheckoutSession: vi.fn(),
+}));
+vi.mock('../src/modules/payment/gateways/stripe/stripe.webhook.repository.js', () => ({
+  stripeWebhookRepository: webhookMocks,
+}));
+
 import { paymentService } from '../src/modules/payment/payment.service.js';
 
 const fixedNow = new Date('2026-12-23T12:00:00.000Z');
@@ -196,6 +203,40 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
       fixedNow,
     );
     expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('recovers an ambiguous Checkout creation after hold expiry with the original idempotency request', async () => {
+    const expiredAt = new Date('2026-12-23T11:59:00.000Z');
+    const expiredSession = {
+      ...stripeSession,
+      url: null,
+      status: 'expired',
+      expires_at: Math.floor(expiredAt.getTime() / 1000),
+    };
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: expiredAt,
+      payments: [
+        {
+          ...checkoutContext.payments[0],
+          checkoutCreationStartedAt: new Date('2026-12-23T11:00:00.000Z'),
+          checkoutExpiresAt: expiredAt,
+        },
+      ],
+    });
+    stripeMocks.createCheckoutSession.mockResolvedValue(expiredSession);
+
+    await expect(
+      paymentService.createCheckoutForBooking('booking-id', 'buyer-id'),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(repositoryMocks.beginCheckoutSessionCreation).not.toHaveBeenCalled();
+    expect(stripeMocks.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt: expiredAt }),
+      'booking-checkout-payment-id',
+    );
+    expect(webhookMocks.reconcileCheckoutSession).toHaveBeenCalledWith(expiredSession);
+    expect(bookingRepositoryMocks.expirePendingBooking).not.toHaveBeenCalled();
   });
 
   it('rejects inconsistent persisted payment totals before calling Stripe', async () => {
