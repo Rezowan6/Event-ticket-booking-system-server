@@ -1,0 +1,160 @@
+import { Prisma } from '@prisma/client';
+import { prisma } from '../../database/prisma.js';
+
+const checkoutContextSelect = {
+  id: true,
+  buyerId: true,
+  status: true,
+  totalAmount: true,
+  currency: true,
+  holdExpiresAt: true,
+  createdAt: true,
+  buyer: {
+    select: {
+      email: true,
+      name: true,
+    },
+  },
+  items: {
+    orderBy: [{ ticketTypeId: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      ticketNameSnapshot: true,
+      unitPriceSnapshot: true,
+      quantity: true,
+      lineTotal: true,
+      ticketType: {
+        select: {
+          event: {
+            select: {
+              title: true,
+              venue: true,
+              startsAt: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  payments: {
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      status: true,
+      amount: true,
+      currency: true,
+      stripeCheckoutSessionId: true,
+      stripeCheckoutSessionUrl: true,
+      stripePaymentIntentId: true,
+    },
+  },
+} satisfies Prisma.BookingSelect;
+
+export type CheckoutContext = Prisma.BookingGetPayload<{
+  select: typeof checkoutContextSelect;
+}>;
+
+export interface PersistStripeCheckoutInput {
+  bookingId: string;
+  paymentId: string;
+  sessionId: string;
+  sessionUrl: string;
+  paymentIntentId: string | null;
+  expiresAt: Date;
+}
+
+export class PaymentRepository {
+  findCheckoutContext(bookingId: string, buyerId: string): Promise<CheckoutContext | null> {
+    return prisma.booking.findFirst({
+      where: {
+        id: bookingId,
+        buyerId,
+      },
+      select: checkoutContextSelect,
+    });
+  }
+
+  async extendBookingHold(
+    bookingId: string,
+    buyerId: string,
+    now: Date,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    const result = await prisma.booking.updateMany({
+      where: {
+        id: bookingId,
+        buyerId,
+        status: 'PENDING_PAYMENT',
+        holdExpiresAt: { gt: now },
+      },
+      data: {
+        holdExpiresAt: expiresAt,
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async persistCheckoutSession(input: PersistStripeCheckoutInput): Promise<void> {
+    await prisma.$transaction(
+      async (tx) => {
+        const payment = await tx.payment.updateMany({
+          where: {
+            id: input.paymentId,
+            bookingId: input.bookingId,
+            status: 'PENDING',
+            OR: [
+              { stripeCheckoutSessionId: null },
+              { stripeCheckoutSessionId: input.sessionId },
+            ],
+          },
+          data: {
+            stripeCheckoutSessionId: input.sessionId,
+            stripeCheckoutSessionUrl: input.sessionUrl,
+            stripePaymentIntentId: input.paymentIntentId,
+          },
+        });
+
+        if (payment.count !== 1) {
+          const existing = await tx.payment.findUnique({
+            where: { id: input.paymentId },
+            select: {
+              status: true,
+              stripeCheckoutSessionId: true,
+              stripeCheckoutSessionUrl: true,
+            },
+          });
+
+          if (
+            existing?.status !== 'PENDING' ||
+            existing.stripeCheckoutSessionId !== input.sessionId ||
+            existing.stripeCheckoutSessionUrl !== input.sessionUrl
+          ) {
+            throw new Error('Payment state changed while saving Stripe Checkout Session');
+          }
+        }
+
+        const booking = await tx.booking.updateMany({
+          where: {
+            id: input.bookingId,
+            status: 'PENDING_PAYMENT',
+          },
+          data: {
+            holdExpiresAt: input.expiresAt,
+          },
+        });
+
+        if (booking.count !== 1) {
+          throw new Error('Booking state changed while saving Stripe Checkout Session');
+        }
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 5_000,
+        timeout: 10_000,
+      },
+    );
+  }
+}
+
+export const paymentRepository = new PaymentRepository();
