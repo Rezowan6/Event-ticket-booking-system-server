@@ -86,14 +86,15 @@ export class PaymentService {
       throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
-    const holdExtended = await paymentRepository.extendBookingHold(
-      booking.id,
+    const checkoutClaimed = await paymentRepository.beginCheckoutSessionCreation({
+      bookingId: booking.id,
       buyerId,
+      paymentId: payment.id,
       now,
       expiresAt,
-    );
+    });
 
-    if (!holdExtended) {
+    if (!checkoutClaimed) {
       booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
       if (!booking || booking.status !== 'PENDING_PAYMENT') {
         throw ApiError.conflict('Booking is no longer available for Checkout');
@@ -101,6 +102,26 @@ export class PaymentService {
       if (isBookingHoldExpired(booking.holdExpiresAt, new Date())) {
         await bookingRepository.expirePendingBooking(booking.id);
         throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
+      }
+
+      const refreshedPayment = booking.payments[0];
+      if (
+        refreshedPayment?.stripeCheckoutSessionId &&
+        refreshedPayment.stripeCheckoutSessionUrl
+      ) {
+        this.assertSafeCheckoutUrl(refreshedPayment.stripeCheckoutSessionUrl);
+        return {
+          checkoutUrl: refreshedPayment.stripeCheckoutSessionUrl,
+          checkoutExpiresAt: booking.holdExpiresAt!,
+        };
+      }
+
+      if (
+        !refreshedPayment ||
+        refreshedPayment.status !== 'PENDING' ||
+        !refreshedPayment.checkoutCreationStartedAt
+      ) {
+        throw ApiError.conflict('Booking is no longer available for Checkout');
       }
     }
 
@@ -270,6 +291,16 @@ export class PaymentService {
         'Checkout URL exists without its Stripe Session ID',
       );
       throw ApiError.serviceUnavailable('Checkout session is being reconciled');
+    }
+
+    if (
+      !payment.stripeCheckoutSessionId &&
+      !payment.stripeCheckoutSessionUrl &&
+      payment.checkoutCreationStartedAt
+    ) {
+      throw ApiError.serviceUnavailable(
+        'Checkout Session creation is in progress. Retry cancellation shortly',
+      );
     }
 
     if (payment.stripeCheckoutSessionId) {
