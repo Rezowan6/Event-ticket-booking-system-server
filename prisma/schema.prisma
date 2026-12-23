@@ -209,6 +209,7 @@ model BookingItem {
   bookingId          String @map("booking_id") @db.Uuid
   ticketTypeId       String @map("ticket_type_id") @db.Uuid
   ticketNameSnapshot String @map("ticket_name_snapshot") @db.VarChar(120)
+  eventTitleSnapshot String @map("event_title_snapshot") @db.VarChar(200)
   unitPriceSnapshot  Int    @map("unit_price_snapshot")
   quantity           Int
   lineTotal          Int    @map("line_total")
