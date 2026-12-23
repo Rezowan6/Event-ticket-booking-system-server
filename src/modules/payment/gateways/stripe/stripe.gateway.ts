@@ -65,6 +65,14 @@ export class StripeGateway {
     );
   }
 
+  expireCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
+    return getStripeClient().checkout.sessions.expire(sessionId);
+  }
+
+  retrieveCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
+    return getStripeClient().checkout.sessions.retrieve(sessionId);
+  }
+
   isDefinitiveRequestError(error: unknown): boolean {
     return (
       error instanceof Stripe.errors.StripeInvalidRequestError ||
