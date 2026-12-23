@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const repositoryMocks = vi.hoisted(() => ({
   listStripeReconciliationCandidates: vi.fn(),
   markStripeReconciled: vi.fn(),
+  markStripeReconciliationFailed: vi.fn(),
 }));
 const paymentServiceMocks = vi.hoisted(() => ({
   createCheckoutForBooking: vi.fn(),
@@ -37,6 +38,7 @@ describe('StripeReconciliationService', () => {
     vi.resetAllMocks();
     repositoryMocks.listStripeReconciliationCandidates.mockResolvedValue([]);
     repositoryMocks.markStripeReconciled.mockResolvedValue(undefined);
+    repositoryMocks.markStripeReconciliationFailed.mockResolvedValue(undefined);
     paymentServiceMocks.createCheckoutForBooking.mockResolvedValue({ checkoutUrl: 'https://checkout.stripe.com/test' });
     gatewayMocks.retrieveCheckoutSession.mockResolvedValue({
       id: 'cs_test_123',
@@ -60,6 +62,7 @@ describe('StripeReconciliationService', () => {
         id: 'payment-id',
         bookingId: 'booking-id',
         stripeCheckoutSessionId: null,
+        stripeReconciliationAttempts: 0,
         booking: { buyerId: 'buyer-id', holdExpiresAt: now },
       },
     ]);
@@ -72,7 +75,8 @@ describe('StripeReconciliationService', () => {
     );
     expect(repositoryMocks.markStripeReconciled).toHaveBeenCalledWith(
       'payment-id',
-      expect.any(Date),
+      now,
+      new Date(now.getTime() + 5 * 60_000),
     );
     expect(result).toMatchObject({ inspected: 1, reconciled: 1, failed: 0 });
   });
@@ -83,6 +87,7 @@ describe('StripeReconciliationService', () => {
         id: 'payment-id',
         bookingId: 'booking-id',
         stripeCheckoutSessionId: 'cs_test_123',
+        stripeReconciliationAttempts: 0,
         booking: { buyerId: 'buyer-id', holdExpiresAt: new Date(now.getTime() - 1) },
       },
     ]);
@@ -135,6 +140,10 @@ describe('StripeReconciliationService', () => {
     const result = await stripeReconciliationService.reconcileDuePayments(now);
 
     expect(repositoryMocks.markStripeReconciled).not.toHaveBeenCalled();
+    expect(repositoryMocks.markStripeReconciliationFailed).toHaveBeenCalledWith(
+      'payment-id',
+      new Date(now.getTime() + 60_000),
+    );
     expect(result).toMatchObject({ inspected: 0, reconciled: 0, failed: 1 });
   });
 });
