@@ -345,6 +345,11 @@ export class PaymentService {
     if (result.kind === 'NOT_PENDING') {
       throw ApiError.conflict('Booking is no longer awaiting payment');
     }
+    if (result.kind === 'CHECKOUT_IN_PROGRESS') {
+      throw ApiError.serviceUnavailable(
+        'Checkout Session creation is in progress. Retry cancellation shortly',
+      );
+    }
     if (result.kind === 'NOT_DUE') {
       throw ApiError.conflict('Booking cancellation could not be completed');
     }
