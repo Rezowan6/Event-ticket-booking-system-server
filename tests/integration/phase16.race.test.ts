@@ -351,12 +351,15 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
   it('keeps database inventory counters balanced and rejects direct inconsistent writes', async () => {
     const { ticketType } = await createEventAndTicket(7);
 
+    // PostgreSQL CHECK violations use SQLSTATE 23514. Prisma 6.19 can
+    // surface this connector error as PrismaClientUnknownRequestError rather
+    // than normalizing it to P2004, so assert the actual constraint name.
     await expect(
       prisma.ticketType.update({
         where: { id: ticketType.id },
         data: { availableQuantity: { increment: 1 } },
       }),
-    ).rejects.toMatchObject({ code: 'P2004' });
+    ).rejects.toThrow('ticket_types_inventory_balance_check');
 
     const unchanged = await prisma.ticketType.findUniqueOrThrow({
       where: { id: ticketType.id },
