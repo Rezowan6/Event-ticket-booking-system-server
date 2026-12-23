@@ -162,6 +162,13 @@ Refund initiation claims the Booking and Payment state in one Serializable trans
 | GET | `/admin/bookings/:bookingId/payment-review` | Admin; `PAYMENT_REVIEW` booking detail without raw Stripe identifiers |
 | POST | `/admin/bookings/:bookingId/refund` | Admin, eligible full refund |
 
+Admin list query contracts:
+
+- `GET /admin/events`: optional `search` (title, city, venue, organizer name/email), `status`, canonical `category`, inclusive `from`/`to` filters on event start, `sortBy` (`createdAt`, `startsAt`, `title`, `status`), `sortOrder`, `page`, and `pageSize` (maximum 50).
+- `GET /admin/bookings`: optional `search` (booking code, buyer name/email, event title), `status`, `currency`, inclusive `from`/`to` filters on booking creation time, `sortBy` (`createdAt`, `updatedAt`, `totalAmount`, `status`), `sortOrder`, `page`, and `pageSize` (maximum 50).
+- Both endpoints return the standard `{ data, meta }` pagination envelope. Booking responses include safe buyer, booking-item/event snapshots, and payment status/amount/currency only; Stripe identifiers and ticket bearer codes are never returned.
+- Admin event listing is read-only. It does not bypass organizer workflows or mutate event status.
+
 Revenue includes captured successful payments only; refunds and multi-currency values are separated. Organizer data is scoped to that organizer's events.
 
 ## 8. Client status rendering
