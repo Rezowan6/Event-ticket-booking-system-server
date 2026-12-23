@@ -14,8 +14,9 @@ import {
 } from './user.validation.js';
 
 const userRoutes = Router();
+const adminUserRoutes = Router();
 
-// Authenticated user's own profile.
+// User profile routes.
 userRoutes.use(authenticate);
 
 userRoutes.get('/me', asyncHandler(userController.getMyProfile));
@@ -26,17 +27,17 @@ userRoutes.patch(
   asyncHandler(userController.updateMyProfile),
 );
 
-// Admin-only user management.
-userRoutes.get(
+// Admin user management routes.
+adminUserRoutes.use(authenticate, authorize(UserRole.ADMIN));
+
+adminUserRoutes.get(
   '/',
-  authorize(UserRole.ADMIN),
   validate({ query: adminUserListQuerySchema }),
   asyncHandler(userController.listUsers),
 );
 
-userRoutes.patch(
+adminUserRoutes.patch(
   '/:userId/role',
-  authorize(UserRole.ADMIN),
   validate({
     params: userIdParamsSchema,
     body: updateUserRoleBodySchema,
@@ -44,9 +45,8 @@ userRoutes.patch(
   asyncHandler(userController.changeUserRole),
 );
 
-userRoutes.patch(
+adminUserRoutes.patch(
   '/:userId/status',
-  authorize(UserRole.ADMIN),
   validate({
     params: userIdParamsSchema,
     body: updateUserStatusBodySchema,
@@ -54,4 +54,4 @@ userRoutes.patch(
   asyncHandler(userController.changeUserStatus),
 );
 
-export { userRoutes };
+export { userRoutes, adminUserRoutes };
