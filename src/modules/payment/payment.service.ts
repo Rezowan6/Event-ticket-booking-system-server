@@ -8,6 +8,7 @@ import { isBookingHoldExpired } from '../booking/booking.policy.js';
 import { getStripeClient } from './gateways/stripe/stripe.client.js';
 import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
 import { paymentRepository } from './payment.repository.js';
+import type { PaymentListQuery } from './payment.interface.js';
 
 const STRIPE_MAX_SESSION_MINUTES = 24 * 60;
 
@@ -17,6 +18,10 @@ export interface CreateBookingCheckoutResult {
 }
 
 export class PaymentService {
+  listMyPayments(buyerId: string, query: PaymentListQuery) {
+    return paymentRepository.listMine(buyerId, query);
+  }
+
   assertConfigured(): void {
     getStripeClient();
 
