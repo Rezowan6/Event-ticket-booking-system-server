@@ -173,6 +173,14 @@ export class EventService {
       throw ApiError.conflict('Only a future draft event can be published');
     }
 
+    if (
+      result.kind === 'HAS_HISTORY' ||
+      result.kind === 'HAS_ACTIVE_BOOKINGS' ||
+      result.kind === 'DELETED'
+    ) {
+      throw ApiError.conflict('Unexpected event state while publishing');
+    }
+
     return result.event;
   }
 
@@ -189,6 +197,10 @@ export class EventService {
 
     if (result.kind === 'HAS_ACTIVE_BOOKINGS') {
       throw ApiError.conflict('Event has active bookings. Resolve bookings before cancellation');
+    }
+
+    if (result.kind === 'HAS_HISTORY' || result.kind === 'DELETED') {
+      throw ApiError.conflict('Unexpected event state while cancelling');
     }
 
     return result.event;
@@ -209,11 +221,17 @@ export class EventService {
       throw ApiError.conflict('Event has historical bookings or tickets and cannot be deleted');
     }
 
+    if (result.kind === 'HAS_ACTIVE_BOOKINGS') {
+      throw ApiError.conflict(
+        'Event has active bookings or issued tickets and cannot be deleted',
+      );
+    }
+
     if (result.kind === 'DELETED') {
       return { deleted: true, eventId };
     }
 
-    return { deleted: true, eventId };
+    throw ApiError.conflict('Unexpected event state while deleting');
   }
 }
 
