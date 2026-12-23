@@ -3,6 +3,7 @@ import { logger } from '../../utils/logger.js';
 import { paymentAdminRepository } from './payment.admin.repository.js';
 import type { AdminPaymentListQuery } from './payment.admin.validation.js';
 import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
+import { getStripeClient } from './gateways/stripe/stripe.client.js';
 
 export class PaymentAdminService {
   listPayments(query: AdminPaymentListQuery) {
@@ -31,6 +32,9 @@ export class PaymentAdminService {
     reason: string,
     ipAddress?: string,
   ) {
+    // Validate Stripe configuration before moving any database state to REFUND_PENDING.
+    getStripeClient();
+
     const claim = await paymentAdminRepository.claimFullRefund(
       bookingId,
       actorId,
