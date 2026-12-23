@@ -35,18 +35,38 @@ const envSchema = z.object({
   BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(30),
   MAX_TICKETS_PER_BOOKING: z.coerce.number().int().positive().default(10),
 
-  EMAIL_FROM: z.string().optional().default(''),
+  EMAIL_FROM: z.string().email().optional().or(z.literal('')).default(''),
   RESEND_API_KEY: z.string().optional().default(''),
-  SMTP_HOST: z.string().optional().default(''),
-  SMTP_PORT: z.string().optional().default(''),
-  SMTP_USER: z.string().optional().default(''),
-  SMTP_PASSWORD: z.string().optional().default(''),
+  BACKGROUND_JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  JOB_POLL_INTERVAL_MS: z.coerce.number().int().min(5_000).max(300_000).default(15_000),
+  JOB_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+  JOB_STALE_LOCK_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
 
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+}).superRefine((value, ctx) => {
+  const hasEmailKey = value.RESEND_API_KEY.trim().length > 0;
+  const hasFromAddress = value.EMAIL_FROM.trim().length > 0;
+  if (hasEmailKey !== hasFromAddress) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['RESEND_API_KEY'],
+      message: 'RESEND_API_KEY and EMAIL_FROM must be configured together',
+    });
+  }
+  if (value.NODE_ENV === 'production' && value.BACKGROUND_JOBS_ENABLED && !hasEmailKey) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['RESEND_API_KEY'],
+      message: 'Production background jobs require Resend API key and EMAIL_FROM',
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
