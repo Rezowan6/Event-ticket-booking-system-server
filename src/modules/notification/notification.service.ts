@@ -121,7 +121,7 @@ export class NotificationService {
         if (marked) sent += 1;
       } catch (error) {
         failed += 1;
-        await notificationRepository.markFailed(
+        const dead = await notificationRepository.markFailed(
           notification.id,
           lockedAt,
           notification.attempts,
@@ -129,8 +129,15 @@ export class NotificationService {
           new Date(),
         );
         logger.error(
-          { err: error, notificationId: notification.id, attempts: notification.attempts },
-          'Notification delivery failed and was scheduled for retry',
+          {
+            err: error,
+            notificationId: notification.id,
+            attempts: notification.attempts,
+            deadLetter: dead,
+          },
+          dead
+            ? 'Notification exhausted its retry budget and requires operator review'
+            : 'Notification delivery failed and a retry was scheduled',
         );
       }
     }
