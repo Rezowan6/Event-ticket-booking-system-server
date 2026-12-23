@@ -169,6 +169,7 @@ export class AuthService {
       providerAccountId: identity.providerAccountId,
       email: identity.email,
       name: identity.name,
+      emailIsAuthoritative: identity.emailIsAuthoritative,
     });
 
     // Step 3: Reject blocked accounts.

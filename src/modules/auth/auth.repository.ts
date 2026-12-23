@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { User } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
+import { GoogleIdentity } from './googleIdToken.service.js';
 
 export class AuthRepository {
   findByEmail(email: string): Promise<User | null> {
@@ -11,11 +12,7 @@ export class AuthRepository {
     return prisma.user.findUnique({ where: { id } });
   }
 
-  async resolveGoogleAccount(data: {
-    providerAccountId: string;
-    email: string;
-    name: string;
-  }): Promise<User> {
+  async resolveGoogleAccount(data: GoogleIdentity): Promise<User> {
     const provider = 'google';
 
     const accountWhere = {

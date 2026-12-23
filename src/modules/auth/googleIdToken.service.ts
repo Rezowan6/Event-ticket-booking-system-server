@@ -6,6 +6,7 @@ export interface GoogleIdentity {
   providerAccountId: string;
   email: string;
   name: string;
+  emailIsAuthoritative: boolean;
 }
 
 type GoogleAuthClient = Pick<OAuth2Client, 'verifyIdToken'>;
@@ -64,6 +65,7 @@ export class GoogleIdTokenService {
         providerAccountId: payload.sub,
         email,
         name,
+        emailIsAuthoritative: email.endsWith('@gmail.com') || Boolean(payload.hd?.trim()),
       };
     } catch (error) {
       if (error instanceof ApiError) {
