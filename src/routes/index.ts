@@ -6,11 +6,13 @@ import { eventRoutes } from '../modules/event/event.routes.js';
 import { ticketTypeRoutes } from '../modules/ticketType/ticketType.routes.js';
 import { bookingRoutes } from '../modules/booking/booking.routes.js';
 import { ticketRoutes } from '../modules/ticket/ticket.routes.js';
-import { paymentRoutes } from '../modules/payment/payment.routes.js';
+import { paymentRoutes, adminPaymentRoutes } from '../modules/payment/payment.routes.js';
+import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.js';
 
 const apiRouter = Router();
 
 apiRouter.use('/health', healthRoutes);
+apiRouter.use('/dashboard', dashboardRoutes);
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/users', userRoutes);
 apiRouter.use('/admin/users', adminUserRoutes);
@@ -19,5 +21,6 @@ apiRouter.use('/', ticketTypeRoutes);
 apiRouter.use('/', bookingRoutes);
 apiRouter.use('/', ticketRoutes);
 apiRouter.use('/', paymentRoutes);
+apiRouter.use('/', adminPaymentRoutes);
 
 export { apiRouter };
