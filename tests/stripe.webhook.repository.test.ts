@@ -150,6 +150,74 @@ describe('StripeWebhookRepository event ledger', () => {
     );
   });
 
+  it('audits a late successful payment after an ambiguous checkout was already moved to review', async () => {
+    const updateBooking = vi.fn().mockResolvedValue({ count: 0 });
+    const updatePayment = vi.fn().mockResolvedValue({ count: 1 });
+    const createAudit = vi.fn().mockResolvedValue({});
+    const internalRepository = stripeWebhookRepository as unknown as {
+      confirmOrReviewPayment: (
+        tx: {
+          booking: { updateMany: typeof updateBooking };
+          payment: { updateMany: typeof updatePayment };
+          auditLog: { create: typeof createAudit };
+        },
+        payment: {
+          id: string;
+          status: 'PENDING';
+          amount: number;
+          currency: string;
+          stripeCheckoutSessionId: string;
+          booking: {
+            id: string;
+            status: 'PAYMENT_REVIEW';
+            paymentReviewReason: string;
+            items: never[];
+          };
+        },
+        now: Date,
+      ) => Promise<string>;
+    };
+    const now = new Date('2026-12-23T12:00:00.000Z');
+
+    const outcome = await internalRepository.confirmOrReviewPayment(
+      {
+        booking: { updateMany: updateBooking },
+        payment: { updateMany: updatePayment },
+        auditLog: { create: createAudit },
+      },
+      {
+        id: 'payment-id',
+        status: 'PENDING',
+        amount: 2500,
+        currency: 'usd',
+        stripeCheckoutSessionId: 'cs_late_paid',
+        booking: {
+          id: 'booking-id',
+          status: 'PAYMENT_REVIEW',
+          paymentReviewReason: 'CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+          items: [],
+        },
+      },
+      now,
+    );
+
+    expect(outcome).toBe('PAYMENT_REVIEW');
+    expect(updatePayment).toHaveBeenCalledWith({
+      where: { id: 'payment-id', status: { in: ['PENDING', 'FAILED'] } },
+      data: { status: 'SUCCEEDED', failureReason: null },
+    });
+    expect(createAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'LATE_PAYMENT_REQUIRES_REVIEW',
+          metadata: expect.objectContaining({
+            reason: 'CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+          }),
+        }),
+      }),
+    );
+  });
+
   it('records unknown signed event types as processed without mutating payment state', async () => {
     const result = await stripeWebhookRepository.processEvent(event);
 
