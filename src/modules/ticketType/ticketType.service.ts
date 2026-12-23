@@ -19,8 +19,10 @@ function validateSalesWindow(
 }
 
 export class TicketTypeService {
-  listPublicByEvent(eventId: string) {
-    return ticketTypeRepository.listPublicByEvent(eventId);
+  async listPublicByEvent(eventId: string) {
+    const result = await ticketTypeRepository.listPublicByEvent(eventId);
+    if (!result) throw ApiError.notFound('Published event not found');
+    return result;
   }
 
   async listOrganizerByEvent(eventId: string, organizerId: string) {
