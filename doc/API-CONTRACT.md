@@ -153,3 +153,23 @@ Revenue includes captured successful payments only; refunds and multi-currency v
 ## 9. Contract change procedure
 
 Any route, DTO, enum, pagination, cookie/CORS/CSRF, or payment lifecycle change updates this file and its byte-identical client mirror, both implementation plans, and relevant code/tests/README in the same change. Do not mark client/server alignment complete while the mirrors differ.
+
+
+### 4.1 Public event discovery query details (Phase 9)
+
+`GET /events` accepts only these query parameters:
+
+| Parameter | Type / values | Default | Behavior |
+|---|---|---|---|
+| `search` | string, 1–100 chars | omitted | Case-insensitive substring search across title, description, venue and city. |
+| `city` | string, 2–100 chars | omitted | Case-insensitive exact city match. |
+| `category` | canonical Event category | omitted | Uses the same `EVENT_CATEGORIES` allowlist as create/update. |
+| `from` | ISO-8601 datetime with timezone offset | omitted | Includes events whose `startsAt` is at or after this instant. |
+| `to` | ISO-8601 datetime with timezone offset | omitted | Includes events whose `startsAt` is at or before this instant. |
+| `availableOnly` | `true` or `false` | `false` | When true, requires at least one active ticket type with available inventory and an active sales window at request time. |
+| `sortBy` | `startsAt`, `createdAt`, `title` | `startsAt` | Primary sort field; arbitrary Prisma fields are rejected. |
+| `sortOrder` | `asc` or `desc` | `asc` | Sort direction. |
+| `page` | integer 1–10000 | `1` | Bounded offset pagination. |
+| `pageSize` | integer 1–50 | `12` | Maximum 50 rows per request. |
+
+The list query always scopes to `PUBLISHED` events. All supplied filters are combined with AND semantics; the `search` parameter internally searches its four fields with OR semantics. Sorting always adds `id ASC` as a deterministic tie-breaker. The list and count use the same filter in a PostgreSQL Repeatable Read transaction. Public list items deliberately omit `organizerId`, event status and internal organizer relations. Invalid/unknown query parameters and reversed date ranges return `400 VALIDATION_ERROR`.
