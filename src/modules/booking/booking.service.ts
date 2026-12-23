@@ -25,14 +25,14 @@ export class BookingService {
       ]);
     }
 
-    paymentService.assertConfigured();
-
     const totalQuantity = input.items.reduce((sum, item) => sum + item.quantity, 0);
     if (!Number.isSafeInteger(totalQuantity) || totalQuantity > env.MAX_TICKETS_PER_BOOKING) {
       throw ApiError.validation(
         `A booking cannot contain more than ${env.MAX_TICKETS_PER_BOOKING} tickets`,
       );
     }
+
+    paymentService.assertConfigured();
 
     const now = new Date();
     let result: CreateBookingRepositoryResult;
