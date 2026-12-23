@@ -120,9 +120,15 @@ export class PaymentService {
 
       const refreshedPayment = booking.payments[0];
       if (
-        refreshedPayment?.stripeCheckoutSessionId &&
-        refreshedPayment.stripeCheckoutSessionUrl
+        refreshedPayment?.stripeCheckoutSessionId ||
+        refreshedPayment?.stripeCheckoutSessionUrl
       ) {
+        if (
+          !refreshedPayment.stripeCheckoutSessionId ||
+          !refreshedPayment.stripeCheckoutSessionUrl
+        ) {
+          throw ApiError.serviceUnavailable('Checkout session is being reconciled. Please retry');
+        }
         this.assertSafeCheckoutUrl(refreshedPayment.stripeCheckoutSessionUrl);
         return {
           checkoutUrl: refreshedPayment.stripeCheckoutSessionUrl,
