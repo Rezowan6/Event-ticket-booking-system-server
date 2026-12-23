@@ -79,7 +79,12 @@ export type RefundClaimResult =
   | { kind: 'NOT_FOUND' }
   | { kind: 'NOT_REVIEWABLE' }
   | { kind: 'PAYMENT_NOT_REFUNDABLE' }
-  | { kind: 'UPDATED' | 'ALREADY_PENDING'; booking: PaymentReviewBooking; paymentId: string; paymentIntentId: string };
+  | {
+      kind: 'UPDATED' | 'ALREADY_PENDING';
+      booking: PaymentReviewBooking;
+      paymentId: string;
+      paymentIntentId: string;
+    };
 
 export class PaymentAdminRepository {
   async listPayments(query: AdminPaymentListQuery) {
@@ -87,14 +92,35 @@ export class PaymentAdminRepository {
       ...(query.status ? { status: query.status } : {}),
       ...(query.currency ? { currency: query.currency } : {}),
       ...(query.from || query.to
-        ? { createdAt: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) } }
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: query.from } : {}),
+              ...(query.to ? { lte: query.to } : {}),
+            },
+          }
         : {}),
       ...(query.search
         ? {
             OR: [
-              { booking: { is: { bookingCode: { contains: query.search, mode: 'insensitive' } } } },
-              { booking: { is: { buyer: { is: { name: { contains: query.search, mode: 'insensitive' } } } } } },
-              { booking: { is: { buyer: { is: { email: { contains: query.search, mode: 'insensitive' } } } } } },
+              {
+                booking: {
+                  is: { bookingCode: { contains: query.search, mode: 'insensitive' } },
+                },
+              },
+              {
+                booking: {
+                  is: {
+                    buyer: { is: { name: { contains: query.search, mode: 'insensitive' } } },
+                  },
+                },
+              },
+              {
+                booking: {
+                  is: {
+                    buyer: { is: { email: { contains: query.search, mode: 'insensitive' } } },
+                  },
+                },
+              },
             ],
           }
         : {}),
@@ -111,7 +137,10 @@ export class PaymentAdminRepository {
       prisma.payment.count({ where }),
     ]);
 
-    return { data, meta: createPaginationMeta(query.page, query.pageSize, totalItems) };
+    return {
+      data,
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
+    };
   }
 
   findPaymentReviewBooking(bookingId: string): Promise<PaymentReviewBooking | null> {
@@ -136,7 +165,9 @@ export class PaymentAdminRepository {
 
         if (!booking) return { kind: 'NOT_FOUND' };
         if (booking.status === 'REFUND_PENDING') {
-          const pendingPayment = booking.payments.find((payment) => payment.status === 'REFUND_PENDING');
+          const pendingPayment = booking.payments.find(
+            (payment) => payment.status === 'REFUND_PENDING',
+          );
           if (!pendingPayment?.stripePaymentIntentId) return { kind: 'PAYMENT_NOT_REFUNDABLE' };
           return {
             kind: 'ALREADY_PENDING',
@@ -147,7 +178,9 @@ export class PaymentAdminRepository {
         }
         if (booking.status !== 'PAYMENT_REVIEW') return { kind: 'NOT_REVIEWABLE' };
 
-        const succeededPayments = booking.payments.filter((payment) => payment.status === 'SUCCEEDED');
+        const succeededPayments = booking.payments.filter(
+          (payment) => payment.status === 'SUCCEEDED',
+        );
         if (succeededPayments.length !== 1) return { kind: 'PAYMENT_NOT_REFUNDABLE' };
         const payment = succeededPayments[0]!;
         if (payment.provider !== 'stripe' || !payment.stripePaymentIntentId) {
@@ -175,7 +208,12 @@ export class PaymentAdminRepository {
             entityType: 'BOOKING',
             entityId: bookingId,
             ipAddress,
-            metadata: { paymentId: payment.id, reason, amount: payment.amount, currency: payment.currency },
+            metadata: {
+              paymentId: payment.id,
+              reason,
+              amount: payment.amount,
+              currency: payment.currency,
+            },
           },
         });
 
