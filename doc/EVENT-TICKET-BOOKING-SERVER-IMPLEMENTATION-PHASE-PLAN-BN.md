@@ -1567,4 +1567,21 @@ Implementation-এর সময় official documentation-এর current version �
 - No Prisma schema change or migration is required; existing `IssuedTicket` fields and indexes cover the ticket implementation. Payment history reuses the existing Payment/Booking relations and shared pagination utility. No dependency installation is required.
 - QR image encoding remains a client-side presentation task: use the returned `qrPayload` with a QR renderer in the frontend. Never use a third-party hosted QR service because that would disclose the bearer ticket code.
 
+## Phase 14 Implementation Notes — Role-wise Dashboards & Admin Payments
+
+- Added `GET /dashboard/me` with database-backed role dispatch for ATTENDEE, ORGANIZER and ADMIN. Attendee queries are buyer-scoped; Organizer event, booking, ticket-sales and captured-payment queries are scoped through the authenticated organizer's own events.
+- Attendee dashboard returns booking counts by status, active upcoming ticket count, payment counts by status and recent own bookings.
+- Organizer dashboard returns event counts by status, sold ticket quantity, pending-payment and confirmed booking counts, successful captured revenue grouped by currency, upcoming own events and recent own-event bookings.
+- Admin dashboard returns user counts/role distribution, event and booking status counts, payment status/currency aggregates, currency-wise gross/refunded/net amounts, recent payments and recent audit actions. Money is never summed across different currencies. Pending payment is not counted as captured revenue.
+- Added Admin-only `GET /admin/payments` with bounded pagination, status/currency/date filters and case-insensitive search across booking code and buyer identity. Stripe identifiers and internal failure details are excluded from the list response.
+- Added Admin-only `GET /admin/bookings/:bookingId/payment-review`; it only returns `PAYMENT_REVIEW` bookings and strips internal Stripe PaymentIntent identifiers from the response.
+- Added Admin-only `POST /admin/bookings/:bookingId/refund`. The repository atomically claims Booking and Payment as `REFUND_PENDING` in a Serializable transaction and records actor/reason. Stripe full refund uses a deterministic booking-scoped idempotency key. A definitive Stripe rejection restores `PAYMENT_REVIEW`/`SUCCEEDED`; an ambiguous provider/network outcome stays `REFUND_PENDING` for safe retry with the same key.
+- Refund initiation never writes `REFUNDED`. The existing signature-verified `charge.refunded` webhook remains the only finalizer and cancels active tickets through the existing webhook flow. Stripe refund ID/status are appended to the admin refund audit record.
+- Added dashboard role-dispatch and Admin refund lifecycle service tests. Reused the existing Prisma singleton, pagination utility, response/error conventions and authentication/authorization middleware; no new dependency or schema migration was added.
+- Updated the server API contract with dashboard/admin payment routes, filters and refund state behavior.
+
+**Local verification required before accepting Phase 14:** run `npm ci`, `npm run prisma:generate`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, and `npm run build`. Then verify each dashboard role against PostgreSQL fixtures with multiple organizers/currencies; confirm Organizer A cannot receive Organizer B's metrics; verify all payment filters and pagination; and use Stripe Test Mode + Stripe CLI to test full refund success, duplicate request, definitive rejection, ambiguous retry, and verified `charge.refunded` finalization. Do not mark Phase 14 fully verified until these checks pass.
+
+---
+
 **Local verification required before accepting Phase 13:** run `npm ci`, `npm run prisma:generate`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, and `npm run build`. Then use PostgreSQL integration tests to prove two simultaneous scans result in exactly one `USED` transition and one AuditLog record. Test foreign attendee access, Organizer A scanning Organizer B's event, cancelled/refunded/unpaid tickets, and scans before/after the event window. Do not mark Phase 13 fully verified until those checks pass.
