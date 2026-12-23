@@ -8,7 +8,14 @@ import { hashPassword, comparePassword } from '../../utils/password.util.js';
 import { generateRefreshToken, hashToken } from '../../utils/tokenHash.util.js';
 import { parseDurationToMs } from '../../utils/duration.util.js';
 import { authRepository } from './auth.repository.js';
-import type { PublicUser, RegisterInput, LoginInput } from './auth.interface.js';
+import type {
+  PublicUser,
+  RegisterInput,
+  LoginInput,
+  GoogleLoginInput,
+  AuthSessionResult,
+} from './auth.interface.js';
+import { googleIdTokenService } from './googleIdToken.service.js';
 
 function toPublicUser(user: User): PublicUser {
   return {
@@ -50,27 +57,9 @@ export class AuthService {
     }
   }
 
-  async login(input: LoginInput): Promise<{
-    accessToken: string;
-    refreshTokenRaw: string;
-    refreshCookieMaxAgeMs: number;
-  }> {
-    const user = await authRepository.findByEmail(input.email);
-
-    if (!user || !user.passwordHash) {
-      throw ApiError.unauthorized('Invalid email or password');
-    }
-
-    const passwordOk = await comparePassword(input.password, user.passwordHash);
-    if (!passwordOk) {
-      throw ApiError.unauthorized('Invalid email or password');
-    }
-
-    if (user.status === 'BLOCKED') {
-      throw ApiError.unauthorized('Account is blocked');
-    }
-
+  private async createLoginSession(user: User): Promise<AuthSessionResult> {
     const { token: accessToken } = signAccessToken(user.id);
+
     const refreshTokenRaw = generateRefreshToken();
     const tokenHash = hashToken(refreshTokenRaw);
     const familyId = randomUUID();
@@ -89,11 +78,27 @@ export class AuthService {
     };
   }
 
-  async refresh(rawRefreshToken: string | undefined): Promise<{
-    accessToken: string;
-    refreshTokenRaw: string;
-    refreshCookieMaxAgeMs: number;
-  }> {
+  async login(input: LoginInput): Promise<AuthSessionResult> {
+    const user = await authRepository.findByEmail(input.email);
+
+    if (!user || !user.passwordHash) {
+      throw ApiError.unauthorized('Invalid email or password');
+    }
+
+    const passwordOk = await comparePassword(input.password, user.passwordHash);
+
+    if (!passwordOk) {
+      throw ApiError.unauthorized('Invalid email or password');
+    }
+
+    if (user.status === 'BLOCKED') {
+      throw ApiError.unauthorized('Account is blocked');
+    }
+
+    return this.createLoginSession(user);
+  }
+
+  async refresh(rawRefreshToken: string | undefined): Promise<AuthSessionResult> {
     if (!rawRefreshToken) {
       throw ApiError.unauthorized('Refresh token required');
     }
@@ -153,6 +158,26 @@ export class AuthService {
     if (stored) {
       await authRepository.revokeRefreshTokenFamily(stored.familyId);
     }
+  }
+
+  async googleLogin(input: GoogleLoginInput): Promise<AuthSessionResult> {
+    // Step 1: Verify Google ID token.
+    const identity = await googleIdTokenService.verify(input.idToken);
+
+    // Step 2: Find, create or link the Google account.
+    const user = await authRepository.resolveGoogleAccount({
+      providerAccountId: identity.providerAccountId,
+      email: identity.email,
+      name: identity.name,
+    });
+
+    // Step 3: Reject blocked accounts.
+    if (user.status === 'BLOCKED') {
+      throw ApiError.unauthorized('Account is blocked');
+    }
+
+    // Step 4: Reuse the existing session pipeline.
+    return this.createLoginSession(user);
   }
 
   async me(userId: string): Promise<PublicUser> {
