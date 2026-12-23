@@ -215,3 +215,35 @@ All handled events require the configured Test/Live mode to match. Checkout fulf
 Webhook event deduplication and the resulting booking/payment/inventory/ticket changes are transactional. Re-delivery of a processed event returns HTTP 200 without issuing duplicate tickets. Unknown event types are acknowledged without business-state mutation.
 
 The webhook endpoint is not a browser-facing endpoint. The frontend must never call it or set payment status. It should poll the authenticated booking detail endpoint and display tickets only when Booking is `CONFIRMED` and Payment is `SUCCEEDED`.
+
+
+## 10. Phase 13 — Booking History, Issued Tickets & Organizer Check-in
+
+### Attendee ticket history
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/tickets/me?page=1&pageSize=10&status=ACTIVE` | ATTENDEE; current user's own tickets |
+| GET | `/tickets/:ticketId` | ATTENDEE; current user's own ticket only |
+
+Ticket list/detail returns ticket status, event summary, ticket name snapshot, booking code/status and safe payment confirmation information. The raw `ticketCode` field is never returned. `qrPayload` contains the random 256-bit ticket code only when the ticket is `ACTIVE`, its booking is `CONFIRMED`, and a `SUCCEEDED` payment exists. Otherwise `qrPayload=null`. The client renders that payload as a QR image; it must not place personal data or payment details inside the QR.
+
+The ticket code is a bearer credential: do not log it, put it in analytics, or expose it in organizer ticket-list responses. Attendee endpoints are always scoped by authenticated `ownerId`; a foreign ticket ID returns 404.
+
+### Organizer event ticket list and check-in
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/events/:eventId/tickets?page=1&pageSize=10&status=ACTIVE` | Event-owning ORGANIZER or ADMIN; paginated; no ticket code |
+| POST | `/events/:eventId/check-in` | Event-owning ORGANIZER only; body `{ "ticketCode": "<64 lowercase hex chars>" }` |
+
+Check-in succeeds only when:
+- Authenticated user owns the event.
+- Event is `PUBLISHED` and current server time is between `startsAt` and `endsAt`.
+- Ticket belongs to that event and is `ACTIVE`.
+- Booking is `CONFIRMED` and at least one related Payment is `SUCCEEDED`.
+- Conditional atomic update changes ticket from `ACTIVE` to `USED`; `checkedInAt` and `checkedInBy` are stored in the same transaction.
+
+A second scan, cancelled ticket, unpaid/unconfirmed booking, wrong event, non-owner organizer, or out-of-window scan cannot consume the ticket. Duplicate scans return HTTP 409. The ticket transition and `TICKET_CHECKED_IN` AuditLog entry commit atomically. Admin may inspect event tickets but cannot perform organizer check-in.
+
+No schema migration is needed: `IssuedTicket` already contains unique `ticketCode`, `status`, `checkedInAt`, and `checkedInBy`. No new runtime dependency is required; QR image rendering is a client presentation responsibility and the server exposes only the secure QR payload to its authenticated owner.
