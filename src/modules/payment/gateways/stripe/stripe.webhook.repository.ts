@@ -580,8 +580,7 @@ export class StripeWebhookRepository {
     }
 
     if (
-      payment.booking.status !== 'REFUNDED' &&
-      payment.booking.status !== 'COMPLETED'
+      payment.booking.status !== 'REFUNDED'
     ) {
       await tx.booking.update({
         where: { id: payment.booking.id },
