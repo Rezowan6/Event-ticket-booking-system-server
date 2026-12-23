@@ -1489,3 +1489,20 @@ Implementation-এর সময় official documentation-এর current version �
 - Added reusable `src/utils/pagination.util.ts`; Event and User modules now share offset and metadata calculations. No new runtime/development dependency or schema migration is required; existing event indexes are reused.
 
 **Local verification remains mandatory:** run typecheck, lint, full tests and build against the checked-out branch before declaring Phase 9 complete.
+
+
+---
+
+## Phase 10 Implementation Notes — Booking Core & Inventory Reservation
+
+- Added the `booking` module with repository/service/controller/routes/validation/interface/policy layers.
+- Added attendee-only booking creation at `POST /api/v1/bookings/checkout`, buyer-owned paginated history at `GET /api/v1/bookings/me`, buyer-owned detail at `GET /api/v1/bookings/:bookingId`, and owner cancellation at `POST /api/v1/bookings/:bookingId/cancel`.
+- Server loads event and ticket data, validates published/future event state, active ticket and sales window, enforces one event and one currency per booking, and calculates all amounts from database prices.
+- Ticket inventory is reserved with conditional atomic updates in stable ticket-type ID order inside a Serializable transaction. A failed later update throws a transaction abort so all earlier inventory changes roll back. Serialization conflicts are retried once.
+- Booking items preserve ticket name/unit-price/line-total snapshots. A pending Payment attempt is created in the same transaction; no Stripe session or paid state is fabricated.
+- Required `Idempotency-Key` is unique per buyer. A SHA-256 fingerprint of sorted ticket type/quantity pairs distinguishes safe retries from reuse of the same key with a different payload.
+- Added `Booking.idempotencyRequestHash` and a separate additive migration. Existing rows remain nullable for backward compatibility.
+- Cancellation and expiry use compare-and-set state transitions and release reserved inventory only after a successful pending-booking transition. Repeated calls cannot increment inventory twice. `expirePendingBookings` is available for the future Phase 15 worker; no scheduler is started in Phase 10.
+- Added booking validation and service unit tests. API contract documents the interim Phase 10 response; Phase 11 will append a real Stripe Checkout URL after Stripe integration.
+
+**Local verification remains mandatory:** run `npm run prisma:generate`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build`. Database migration must be applied with `npm run prisma:migrate:dev` locally (or `npm run prisma:migrate:deploy` in the deployment environment). Do not mark Phase 10 complete until all checks and a PostgreSQL-backed concurrency test confirm that parallel buyers cannot reserve the same final ticket.
