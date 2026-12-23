@@ -436,9 +436,9 @@ export class BookingRepository {
           status: 'PENDING',
         },
         data: {
-          status: 'EXPIRED',
+          status: nextStatus === 'CANCELLED' ? 'FAILED' : 'EXPIRED',
           failureReason:
-            nextStatus === 'CANCELLED' ? 'Booking cancelled by attendee' : 'Booking hold expired',
+            nextStatus === 'CANCELLED' ? 'Booking cancelled or Checkout could not be started' : 'Booking hold expired',
         },
       });
 
