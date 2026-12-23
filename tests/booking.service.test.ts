@@ -9,8 +9,17 @@ const repositoryMocks = vi.hoisted(() => ({
   expirePendingBookings: vi.fn(),
 }));
 
+const paymentMocks = vi.hoisted(() => ({
+  assertConfigured: vi.fn(),
+  createCheckoutForBooking: vi.fn(),
+}));
+
 vi.mock('../src/modules/booking/booking.repository.js', () => ({
   bookingRepository: repositoryMocks,
+}));
+
+vi.mock('../src/modules/payment/payment.service.js', () => ({
+  paymentService: paymentMocks,
 }));
 
 import { bookingService } from '../src/modules/booking/booking.service.js';
@@ -29,7 +38,13 @@ const futureBooking = {
 };
 
 describe('BookingService - Phase 10', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    paymentMocks.createCheckoutForBooking.mockResolvedValue({
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/test_session',
+      checkoutExpiresAt: futureBooking.holdExpiresAt,
+    });
+  });
 
   it('requires an Idempotency-Key before creating a reservation', async () => {
     await expect(
@@ -61,7 +76,14 @@ describe('BookingService - Phase 10', () => {
       items: [{ ticketTypeId: 'ticket-id', quantity: 2 }],
     });
 
-    expect(result).toEqual({ booking: futureBooking, replayed: false });
+    expect(result).toEqual({
+      booking: futureBooking,
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/test_session',
+      checkoutExpiresAt: futureBooking.holdExpiresAt,
+      replayed: false,
+    });
+    expect(paymentMocks.assertConfigured).toHaveBeenCalledTimes(1);
+    expect(paymentMocks.createCheckoutForBooking).toHaveBeenCalledWith('booking-id', 'buyer-id');
     expect(repositoryMocks.createHold).toHaveBeenCalledWith(
       expect.objectContaining({
         buyerId: 'buyer-id',
@@ -82,6 +104,7 @@ describe('BookingService - Phase 10', () => {
     });
 
     expect(result.replayed).toBe(true);
+    expect(result.checkoutUrl).toBe('https://checkout.stripe.com/c/pay/test_session');
     expect(repositoryMocks.createHold).toHaveBeenCalledTimes(1);
   });
 
