@@ -43,6 +43,7 @@ vi.mock('../src/modules/payment/gateways/stripe/stripe.gateway.js', () => ({
 
 const webhookMocks = vi.hoisted(() => ({
   reconcileCheckoutSession: vi.fn(),
+  flagAmbiguousCheckoutForReview: vi.fn(),
 }));
 vi.mock('../src/modules/payment/gateways/stripe/stripe.webhook.repository.js', () => ({
   stripeWebhookRepository: webhookMocks,
@@ -118,6 +119,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     stripeMocks.retrieveCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'open' });
     bookingRepositoryMocks.cancelPendingBooking.mockResolvedValue({ kind: 'UPDATED', booking: { id: 'booking-id', status: 'CANCELLED' } });
     stripeMocks.isDefinitiveRequestError.mockReturnValue(false);
+    webhookMocks.flagAmbiguousCheckoutForReview.mockResolvedValue(true);
   });
 
   it('creates a Checkout Session using the persisted booking snapshot and stable payment idempotency key', async () => {
@@ -271,6 +273,32 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     );
     expect(webhookMocks.reconcileCheckoutSession).toHaveBeenCalledWith(expiredSession);
     expect(bookingRepositoryMocks.expirePendingBooking).not.toHaveBeenCalled();
+  });
+
+  it('does not retry an ambiguous Checkout creation after the Stripe idempotency window', async () => {
+    const oldAttemptAt = new Date(fixedNow.getTime() - 24 * 60 * 60_000);
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: new Date(fixedNow.getTime() - 1),
+      payments: [
+        {
+          ...checkoutContext.payments[0],
+          checkoutCreationStartedAt: oldAttemptAt,
+          checkoutExpiresAt: new Date(fixedNow.getTime() - 23 * 60 * 60_000),
+        },
+      ],
+    });
+
+    await expect(
+      paymentService.createCheckoutForBooking('booking-id', 'buyer-id'),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(webhookMocks.flagAmbiguousCheckoutForReview).toHaveBeenCalledWith(
+      'payment-id',
+      fixedNow,
+    );
+    expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+    expect(repositoryMocks.beginCheckoutSessionCreation).not.toHaveBeenCalled();
   });
 
   it('rejects inconsistent persisted payment totals before calling Stripe', async () => {
