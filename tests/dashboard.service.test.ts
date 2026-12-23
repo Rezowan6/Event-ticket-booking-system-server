@@ -1,3 +1,4 @@
+import { UserRole } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repositoryMocks = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ describe('DashboardService', () => {
     const result = { role: 'ATTENDEE' };
     repositoryMocks.getAttendeeDashboard.mockResolvedValue(result);
 
-    await expect(dashboardService.getMyDashboard('attendee-id', 'ATTENDEE')).resolves.toBe(result);
+    await expect(dashboardService.getMyDashboard('attendee-id', UserRole.ATTENDEE)).resolves.toBe(result);
     expect(repositoryMocks.getAttendeeDashboard).toHaveBeenCalledWith('attendee-id', expect.any(Date));
   });
 
@@ -27,7 +28,7 @@ describe('DashboardService', () => {
     const result = { role: 'ORGANIZER' };
     repositoryMocks.getOrganizerDashboard.mockResolvedValue(result);
 
-    await expect(dashboardService.getMyDashboard('organizer-id', 'ORGANIZER')).resolves.toBe(result);
+    await expect(dashboardService.getMyDashboard('organizer-id', UserRole.ORGANIZER)).resolves.toBe(result);
     expect(repositoryMocks.getOrganizerDashboard).toHaveBeenCalledWith('organizer-id', expect.any(Date));
   });
 
@@ -35,7 +36,7 @@ describe('DashboardService', () => {
     const result = { role: 'ADMIN' };
     repositoryMocks.getAdminDashboard.mockResolvedValue(result);
 
-    await expect(dashboardService.getMyDashboard('admin-id', 'ADMIN')).resolves.toBe(result);
+    await expect(dashboardService.getMyDashboard('admin-id', UserRole.ADMIN)).resolves.toBe(result);
     expect(repositoryMocks.getAdminDashboard).toHaveBeenCalledOnce();
   });
 });
