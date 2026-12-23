@@ -164,6 +164,7 @@ export class PaymentRepository {
           select: {
             status: true,
             stripeCheckoutSessionId: true,
+            checkoutCreationStartedAt: true,
             checkoutExpiresAt: true,
             checkoutSuccessUrl: true,
             checkoutCancelUrl: true,
@@ -201,7 +202,7 @@ export class PaymentRepository {
             stripeCheckoutSessionId: null,
           },
           data: {
-            checkoutCreationStartedAt: input.now,
+            checkoutCreationStartedAt: currentPayment.checkoutCreationStartedAt ?? input.now,
             checkoutExpiresAt,
             checkoutSuccessUrl: currentPayment.checkoutSuccessUrl ?? input.successUrl,
             checkoutCancelUrl: currentPayment.checkoutCancelUrl ?? input.cancelUrl,
