@@ -249,7 +249,9 @@ export class DashboardRepository {
         blocked: blockedUsers,
         byRole: Object.fromEntries(usersByRole.map((item) => [item.role, item._count._all])),
       },
-      eventStatuses: Object.fromEntries(eventStatuses.map((item) => [item.status, item._count._all])),
+      eventStatuses: Object.fromEntries(
+        eventStatuses.map((item) => [item.status, item._count._all]),
+      ),
       bookingStatuses: Object.fromEntries(
         bookingStatuses.map((item) => [item.status, item._count._all]),
       ),
