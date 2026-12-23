@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 import { sendResponse } from '../../utils/sendResponse.js';
 import { bookingService } from './booking.service.js';
-import type { CreateBookingBody, BookingIdParams, BookingListQueryParams } from './booking.validation.js';
+import type {
+  CreateBookingBody,
+  BookingIdParams,
+  BookingListQueryParams,
+} from './booking.validation.js';
 
 export class BookingController {
   create = async (req: Request, res: Response): Promise<void> => {
@@ -15,7 +19,9 @@ export class BookingController {
     sendResponse({
       res,
       statusCode: result.replayed ? 200 : 201,
-      message: result.replayed ? 'Existing booking returned' : 'Booking created and tickets reserved',
+      message: result.replayed
+        ? 'Existing booking returned'
+        : 'Booking created and tickets reserved',
       data: {
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
@@ -58,7 +64,8 @@ export class BookingController {
 
     sendResponse({
       res,
-      message: booking.status === 'EXPIRED' ? 'Booking hold expired' : 'Booking cancelled successfully',
+      message:
+        booking.status === 'EXPIRED' ? 'Booking hold expired' : 'Booking cancelled successfully',
       data: booking,
     });
   };

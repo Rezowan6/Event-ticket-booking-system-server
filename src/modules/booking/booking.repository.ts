@@ -2,10 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
 import { isPrismaError } from '../../utils/prisma.util.js';
 import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
-import type {
-  BookingListQuery,
-  CreateBookingRepositoryInput,
-} from './booking.interface.js';
+import type { BookingListQuery, CreateBookingRepositoryInput } from './booking.interface.js';
 
 const bookingSelect = {
   id: true,
@@ -182,14 +179,19 @@ export class BookingRepository {
           return { kind: 'TICKET_TYPE_NOT_FOUND' };
         }
 
-        const ticketTypeById = new Map(ticketTypes.map((ticketType) => [ticketType.id, ticketType]));
+        const ticketTypeById = new Map(
+          ticketTypes.map((ticketType) => [ticketType.id, ticketType]),
+        );
         const firstTicketType = ticketTypeById.get(orderedItems[0]!.ticketTypeId);
         if (!firstTicketType) return { kind: 'TICKET_TYPE_NOT_FOUND' };
 
         const eventId = firstTicketType.eventId;
         const currency = firstTicketType.currency;
 
-        if (firstTicketType.event.status !== 'PUBLISHED' || firstTicketType.event.startsAt <= input.now) {
+        if (
+          firstTicketType.event.status !== 'PUBLISHED' ||
+          firstTicketType.event.startsAt <= input.now
+        ) {
           return { kind: 'EVENT_UNAVAILABLE' };
         }
 
@@ -208,10 +210,7 @@ export class BookingRepository {
           if (ticketType.eventId !== eventId || ticketType.currency !== currency) {
             return { kind: 'TICKET_TYPE_UNAVAILABLE' };
           }
-          if (
-            ticketType.event.status !== 'PUBLISHED' ||
-            ticketType.event.startsAt <= input.now
-          ) {
+          if (ticketType.event.status !== 'PUBLISHED' || ticketType.event.startsAt <= input.now) {
             return { kind: 'EVENT_UNAVAILABLE' };
           }
           if (

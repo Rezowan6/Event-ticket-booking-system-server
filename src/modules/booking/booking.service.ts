@@ -8,10 +8,7 @@ import {
   isBookingHoldExpired,
 } from './booking.policy.js';
 import { bookingRepository, type CreateBookingRepositoryResult } from './booking.repository.js';
-import type {
-  BookingListQuery,
-  CreateBookingInput,
-} from './booking.interface.js';
+import type { BookingListQuery, CreateBookingInput } from './booking.interface.js';
 import { idempotencyKeySchema } from './booking.validation.js';
 
 export class BookingService {
@@ -102,7 +99,10 @@ export class BookingService {
     let booking = await bookingRepository.findMyBooking(bookingId, buyerId);
     if (!booking) throw ApiError.notFound('Booking not found');
 
-    if (booking.status === 'PENDING_PAYMENT' && isBookingHoldExpired(booking.holdExpiresAt, new Date())) {
+    if (
+      booking.status === 'PENDING_PAYMENT' &&
+      isBookingHoldExpired(booking.holdExpiresAt, new Date())
+    ) {
       await bookingRepository.expirePendingBooking(booking.id);
       booking = await bookingRepository.findMyBooking(bookingId, buyerId);
       if (!booking) throw ApiError.notFound('Booking not found');
