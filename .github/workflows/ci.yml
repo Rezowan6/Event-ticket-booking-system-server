@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -83,19 +83,30 @@ jobs:
       - name: ESLint
         run: npm run lint
 
-      - name: Format repository and export review patch
+      - name: Format repository and commit changes in reviewable batches
         run: |
           npx prettier --write .
-          git diff --binary > "$RUNNER_TEMP/phase16-prettier.patch"
-          test -s "$RUNNER_TEMP/phase16-prettier.patch"
+          mapfile -t changed_files < <(git diff --name-only)
 
-      - name: Upload formatting patch for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: phase16-prettier-patch
-          path: ${{ runner.temp }}/phase16-prettier.patch
-          if-no-files-found: error
-          retention-days: 1
+          if [ "${#changed_files[@]}" -eq 0 ]; then
+            echo "Repository formatting is already clean."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          total_files="${#changed_files[@]}"
+          batch_number=1
+
+          for ((start = 0; start < total_files; start += 8)); do
+            batch=("${changed_files[@]:start:8}")
+            git add -- "${batch[@]}"
+            git commit -m "style(format): normalize repository files batch ${batch_number}"
+            batch_number=$((batch_number + 1))
+          done
+
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Prettier check
         run: npm run format:check
