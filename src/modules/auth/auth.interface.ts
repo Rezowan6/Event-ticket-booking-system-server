@@ -28,3 +28,13 @@ export interface LoginInput {
   email: string;
   password: string;
 }
+
+export interface GoogleLoginInput {
+  idToken: string;
+}
+
+export interface AuthSessionResult {
+  accessToken: string;
+  refreshTokenRaw: string;
+  refreshCookieMaxAgeMs: number;
+}
