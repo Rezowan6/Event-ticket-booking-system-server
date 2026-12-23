@@ -19,6 +19,7 @@ const bookingSelect = {
       id: true,
       ticketTypeId: true,
       ticketNameSnapshot: true,
+      eventTitleSnapshot: true,
       unitPriceSnapshot: true,
       quantity: true,
       lineTotal: true,
@@ -171,6 +172,7 @@ export class BookingRepository {
                 id: true,
                 status: true,
                 startsAt: true,
+                title: true,
               },
             },
           },
@@ -200,6 +202,7 @@ export class BookingRepository {
         const bookingItems: Array<{
           ticketTypeId: string;
           ticketNameSnapshot: string;
+          eventTitleSnapshot: string;
           unitPriceSnapshot: number;
           quantity: number;
           lineTotal: number;
@@ -238,6 +241,7 @@ export class BookingRepository {
           bookingItems.push({
             ticketTypeId: ticketType.id,
             ticketNameSnapshot: ticketType.name,
+            eventTitleSnapshot: ticketType.event.title,
             unitPriceSnapshot: ticketType.priceAmount,
             quantity: item.quantity,
             lineTotal,
