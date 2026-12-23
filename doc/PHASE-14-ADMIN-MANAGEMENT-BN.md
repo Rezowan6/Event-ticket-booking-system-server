@@ -5,7 +5,7 @@
 The existing server already implemented and this phase reuses:
 - `GET /dashboard/me` with role-scoped real database metrics, including Admin totals and currency-separated payment summaries.
 - `GET /admin/users`, `PATCH /admin/users/:userId/role`, and `PATCH /admin/users/:userId/status`, including audit records, self-mutation protection, last-active-admin protection, and refresh-session revocation when blocked.
-- `GET /admin/payments`, payment-review detail, and idempotent full-refund initiation. Stripe webhook remains the only finalizer of `REFUNDED`.
+- `GET /admin/payments`, payment-review detail, and idempotent full-refund initiation with integer minor-unit amount bounds, date/status/currency filters. Stripe webhook remains the only finalizer of `REFUNDED`.
 
 ## Added endpoints
 
