@@ -1212,7 +1212,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 - Attendee booking metrics।
 - Organizer own-event counts/sales/revenue।
 - Admin global user/event/booking/payment stats।
-- Admin payment list/search/filter/status/date range/pagination।
+- Admin payment list/search/filter/status/currency/date range এবং integer minor-unit amount range filter/pagination।
 - Admin users role/status management এবং last-active-admin/self-mutation guards (existing implementation reuse)।
 - Admin events list/search/status/category/date/sort/pagination।
 - Admin bookings list/search/status/currency/date/sort/pagination; buyer, event snapshot ও safe payment summary।
