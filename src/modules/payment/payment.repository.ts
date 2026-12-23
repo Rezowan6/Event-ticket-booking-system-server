@@ -209,6 +209,55 @@ export class PaymentRepository {
     );
   }
 
+  async listStripeReconciliationCandidates(
+    now: Date,
+    staleBefore: Date,
+    batchSize: number,
+  ) {
+    return prisma.payment.findMany({
+      where: {
+        status: 'PENDING',
+        checkoutCreationStartedAt: { not: null },
+        booking: { is: { status: 'PENDING_PAYMENT' } },
+        OR: [
+          {
+            stripeCheckoutSessionId: { not: null },
+            OR: [
+              { stripeReconciledAt: null },
+              { stripeReconciledAt: { lte: staleBefore } },
+            ],
+          },
+          {
+            stripeCheckoutSessionId: null,
+            checkoutCreationStartedAt: { lte: staleBefore },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        bookingId: true,
+        stripeCheckoutSessionId: true,
+        checkoutCreationStartedAt: true,
+        checkoutExpiresAt: true,
+        booking: {
+          select: {
+            buyerId: true,
+            holdExpiresAt: true,
+          },
+        },
+      },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take: batchSize,
+    });
+  }
+
+  markStripeReconciled(paymentId: string, now: Date): Promise<unknown> {
+    return prisma.payment.updateMany({
+      where: { id: paymentId, status: 'PENDING' },
+      data: { stripeReconciledAt: now },
+    });
+  }
+
   async persistCheckoutSession(input: PersistStripeCheckoutInput): Promise<void> {
     await prisma.$transaction(
       async (tx) => {
