@@ -199,6 +199,31 @@ export class PaymentAdminRepository {
     );
   }
 
+  async recordRefundProviderReference(
+    bookingId: string,
+    paymentId: string,
+    actorId: string,
+    refundId: string,
+    refundStatus: string,
+  ): Promise<void> {
+    await prisma.auditLog.updateMany({
+      where: {
+        actorId,
+        action: 'ADMIN_REFUND_REQUESTED',
+        entityType: 'BOOKING',
+        entityId: bookingId,
+        metadata: { path: ['paymentId'], equals: paymentId },
+      },
+      data: {
+        metadata: {
+          paymentId,
+          stripeRefundId: refundId,
+          stripeRefundStatus: refundStatus,
+        },
+      },
+    });
+  }
+
   async revertFailedRefundClaim(
     bookingId: string,
     paymentId: string,
