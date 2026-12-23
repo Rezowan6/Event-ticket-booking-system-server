@@ -24,6 +24,37 @@ export class StripeReconciliationService {
     for (const candidate of candidates) {
       try {
         if (!candidate.stripeCheckoutSessionId) {
+          const idempotencyRetryCutoff = new Date(
+            candidate.checkoutCreationStartedAt!.getTime() + 23 * 60 * 60_000,
+          );
+
+          if (now >= idempotencyRetryCutoff) {
+            if (
+              !candidate.booking.holdExpiresAt ||
+              candidate.booking.holdExpiresAt <= now
+            ) {
+              const flagged = await stripeWebhookRepository.flagAmbiguousCheckoutForReview(
+                candidate.id,
+                now,
+              );
+              if (flagged) {
+                reconciled += 1;
+                inspected += 1;
+              }
+            } else {
+              await paymentRepository.markStripeReconciliationFailed(
+                candidate.id,
+                candidate.booking.holdExpiresAt,
+              );
+              failed += 1;
+              logger.warn(
+                { paymentId: candidate.id, bookingId: candidate.bookingId },
+                'Stripe idempotency retry window elapsed; waiting for the original booking hold to expire before payment review',
+              );
+            }
+            continue;
+          }
+
           await paymentService.createCheckoutForBooking(
             candidate.bookingId,
             candidate.booking.buyerId,
