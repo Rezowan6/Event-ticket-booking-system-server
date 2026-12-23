@@ -4,11 +4,7 @@ import type { User } from '@prisma/client';
 import { env } from '../../configs/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { signAccessToken } from '../../utils/jwt.util.js';
-import {
-  hashPassword,
-  comparePassword,
-  needsPasswordRehash,
-} from '../../utils/password.util.js';
+import { hashPassword, comparePassword, needsPasswordRehash } from '../../utils/password.util.js';
 import { generateRefreshToken, hashToken } from '../../utils/tokenHash.util.js';
 import { parseDurationToMs } from '../../utils/duration.util.js';
 import { authRepository } from './auth.repository.js';

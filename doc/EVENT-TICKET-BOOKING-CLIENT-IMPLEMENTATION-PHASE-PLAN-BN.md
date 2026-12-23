@@ -40,11 +40,11 @@
 
 ### 2.2 Role matrix — exact server enum ব্যবহার
 
-| Server role | Frontend landing | Frontend access | Menu / data scope |
-|---|---|---|---|
-| `ATTENDEE` | `/attendee/dashboard` | Public events, own bookings, own payments, own tickets, profile UI (server endpoint থাকলে) | Dashboard, Explore Events, My Bookings, My Tickets, Payments, Account |
-| `ORGANIZER` | `/organizer/dashboard` | Own events, own ticket types, own event bookings/sales/check-in | Dashboard, My Events, Create Event, Ticket Management, Event Bookings, Check-in |
-| `ADMIN` | `/admin/dashboard` | Platform-wide users, events, bookings, payments ও stats | Dashboard, Users, Events, Bookings, Payments |
+| Server role | Frontend landing       | Frontend access                                                                            | Menu / data scope                                                               |
+| ----------- | ---------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `ATTENDEE`  | `/attendee/dashboard`  | Public events, own bookings, own payments, own tickets, profile UI (server endpoint থাকলে) | Dashboard, Explore Events, My Bookings, My Tickets, Payments, Account           |
+| `ORGANIZER` | `/organizer/dashboard` | Own events, own ticket types, own event bookings/sales/check-in                            | Dashboard, My Events, Create Event, Ticket Management, Event Bookings, Check-in |
+| `ADMIN`     | `/admin/dashboard`     | Platform-wide users, events, bookings, payments ও stats                                    | Dashboard, Users, Events, Bookings, Payments                                    |
 
 Role values client-এ `ATTENDEE`, `ORGANIZER`, `ADMIN` uppercase-ই থাকবে। আলাদা frontend role enum বানিয়ে server-এর মান পরিবর্তন করা যাবে না।
 
@@ -52,24 +52,24 @@ Role values client-এ `ATTENDEE`, `ORGANIZER`, `ADMIN` uppercase-ই থাক�
 
 ### 2.3 Mandatory requirement mapping
 
-| Hiring Task | Client implementation | Server dependency |
-|---|---|---|
-| 2–3 role dashboard | Role-aware dashboard landing, menu, protected route ও real API stats | `GET /dashboard/me` |
-| Admin all users, role change, block | Admin Users page, filters, pagination, action dialog | `/admin/users`, `/admin/users/:userId/role`, `/status` |
-| Email/password auth | Register/Login form, validation, session restore | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout` |
-| Google login | Google credential button; ID token server-এ পাঠানো | `POST /auth/google` এবং server verification |
-| JWT private API | Axios Authorization header, memory-only access token, refresh retry | `authenticate` middleware ও refresh HttpOnly cookie |
-| Private routes + returnTo | App Router client guard, role guard, safe redirect | `/auth/me` authoritative user/role |
-| Two full CRUD entities | Organizer Event CRUD + TicketType CRUD | Event/TicketType endpoints + ownership checks |
-| Server-side search/filter/sort/pagination | URL-driven query controls ও server pagination UI | `GET /events`; `/admin/users`; organizer list endpoint |
-| Client/server validation | React Hook Form + Zod; server error rendering | Server Zod schemas |
-| Browse/detail/booking/pay/save | Event list/detail; ticket selector; booking checkout; status confirmation | Booking reservation + Stripe Checkout + webhook |
-| No double booking / no oversell | Availability and conflict messages; duplicate submit guard | Atomic inventory transaction; client cannot enforce inventory |
-| Booking history/payment status | My Bookings, Booking Detail, Payment History | `/bookings/me`, `/bookings/:id`, `/payments/me` |
-| Admin all payments | Admin Payments table and status filters | `/admin/payments` |
-| Responsive UI + states | Mobile/tablet/desktop; loading, empty, error, retry states | Stable API response/error format |
-| Live client/server + reload | Next.js deployment; session bootstrap on reload | CORS, cookie, refresh endpoint, health endpoint |
-| README + test login | Client README links and credentials section cross-reference | Seed demo users and deployed API |
+| Hiring Task                               | Client implementation                                                     | Server dependency                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 2–3 role dashboard                        | Role-aware dashboard landing, menu, protected route ও real API stats      | `GET /dashboard/me`                                                          |
+| Admin all users, role change, block       | Admin Users page, filters, pagination, action dialog                      | `/admin/users`, `/admin/users/:userId/role`, `/status`                       |
+| Email/password auth                       | Register/Login form, validation, session restore                          | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/logout` |
+| Google login                              | Google credential button; ID token server-এ পাঠানো                        | `POST /auth/google` এবং server verification                                  |
+| JWT private API                           | Axios Authorization header, memory-only access token, refresh retry       | `authenticate` middleware ও refresh HttpOnly cookie                          |
+| Private routes + returnTo                 | App Router client guard, role guard, safe redirect                        | `/auth/me` authoritative user/role                                           |
+| Two full CRUD entities                    | Organizer Event CRUD + TicketType CRUD                                    | Event/TicketType endpoints + ownership checks                                |
+| Server-side search/filter/sort/pagination | URL-driven query controls ও server pagination UI                          | `GET /events`; `/admin/users`; organizer list endpoint                       |
+| Client/server validation                  | React Hook Form + Zod; server error rendering                             | Server Zod schemas                                                           |
+| Browse/detail/booking/pay/save            | Event list/detail; ticket selector; booking checkout; status confirmation | Booking reservation + Stripe Checkout + webhook                              |
+| No double booking / no oversell           | Availability and conflict messages; duplicate submit guard                | Atomic inventory transaction; client cannot enforce inventory                |
+| Booking history/payment status            | My Bookings, Booking Detail, Payment History                              | `/bookings/me`, `/bookings/:id`, `/payments/me`                              |
+| Admin all payments                        | Admin Payments table and status filters                                   | `/admin/payments`                                                            |
+| Responsive UI + states                    | Mobile/tablet/desktop; loading, empty, error, retry states                | Stable API response/error format                                             |
+| Live client/server + reload               | Next.js deployment; session bootstrap on reload                           | CORS, cookie, refresh endpoint, health endpoint                              |
+| README + test login                       | Client README links and credentials section cross-reference               | Seed demo users and deployed API                                             |
 
 ---
 
@@ -99,19 +99,19 @@ Reference branch-এ relevant pattern:
 
 ### 3.2 Layer responsibility
 
-| Client layer | কাজ | যা করা যাবে না |
-|---|---|---|
-| `app/` | Route, layout, metadata, loading/error boundary, public page SSR/prefetch | Domain business rule, raw Axios call ছড়িয়ে লেখা |
-| `modules/*/api` | নির্দিষ্ট module-এর typed HTTP request | UI state বা permission enforcement |
-| `modules/*/hooks` | TanStack Query `useQuery`/`useMutation` hooks | Direct fetch/Axios copy-paste |
-| `modules/*/query` | Query keys, invalidation helpers | API call বা component rendering |
-| `modules/*/components` | Feature-specific forms/cards/tables/modals | Backend security rule duplicate করে trust করা |
-| `modules/*/schemas` | Client-side Zod form/query schemas | Server validation replace করা |
-| `shared/lib` | Axios, auth refresh, common client helpers | Feature-specific API logic |
-| `shared/components` | Button, Input, Modal, Table, skeleton, feedback, layout | Business workflow ধরে নেওয়া |
-| `shared/guards` | Auth/role route UX gate | Backend RBAC-এর বিকল্প হওয়া |
-| `shared/store` | UI/auth-এর minimal client state | API database data cache করা |
-| TanStack Query | Server state/cache/retry/invalidation | Theme/sidebar/modal state রাখা |
+| Client layer           | কাজ                                                                       | যা করা যাবে না                                  |
+| ---------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| `app/`                 | Route, layout, metadata, loading/error boundary, public page SSR/prefetch | Domain business rule, raw Axios call ছড়িয়ে লেখা |
+| `modules/*/api`        | নির্দিষ্ট module-এর typed HTTP request                                      | UI state বা permission enforcement              |
+| `modules/*/hooks`      | TanStack Query `useQuery`/`useMutation` hooks                             | Direct fetch/Axios copy-paste                   |
+| `modules/*/query`      | Query keys, invalidation helpers                                          | API call বা component rendering                 |
+| `modules/*/components` | Feature-specific forms/cards/tables/modals                                | Backend security rule duplicate করে trust করা   |
+| `modules/*/schemas`    | Client-side Zod form/query schemas                                        | Server validation replace করা                   |
+| `shared/lib`           | Axios, auth refresh, common client helpers                                | Feature-specific API logic                      |
+| `shared/components`    | Button, Input, Modal, Table, skeleton, feedback, layout                   | Business workflow ধরে নেওয়া                     |
+| `shared/guards`        | Auth/role route UX gate                                                   | Backend RBAC-এর বিকল্প হওয়া                      |
+| `shared/store`         | UI/auth-এর minimal client state                                           | API database data cache করা                     |
+| TanStack Query         | Server state/cache/retry/invalidation                                     | Theme/sidebar/modal state রাখা                  |
 
 ### 3.3 Mandatory coding rules
 
@@ -138,14 +138,14 @@ Reference branch-এ relevant pattern:
 
 ### 4.1 Public vs private rendering
 
-| Page/data | Rendering strategy | কারণ |
-|---|---|---|
-| Home / event landing | Server Component; public data fetch | SEO, fast first render, public content |
-| Event listing | Server Component prefetch + HydrationBoundary; filters/search client interaction | Initial listing SSR; next filter actions TanStack Query থেকে |
-| Event details | Server Component initial fetch/prefetch; ticket selector Client Component | SEO; live availability client refetch করবে |
-| Login/Register | Server page shell + Client form | Form interaction, auth mutation |
-| Attendee/Organizer/Admin dashboard | Client route guard + client TanStack Query | Access token memory-তে; server component private token পাবে না |
-| Checkout success/cancel | Client page + backend status query | Webhook state async; polling/refetch প্রয়োজন |
+| Page/data                          | Rendering strategy                                                               | কারণ                                                           |
+| ---------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Home / event landing               | Server Component; public data fetch                                              | SEO, fast first render, public content                         |
+| Event listing                      | Server Component prefetch + HydrationBoundary; filters/search client interaction | Initial listing SSR; next filter actions TanStack Query থেকে   |
+| Event details                      | Server Component initial fetch/prefetch; ticket selector Client Component        | SEO; live availability client refetch করবে                     |
+| Login/Register                     | Server page shell + Client form                                                  | Form interaction, auth mutation                                |
+| Attendee/Organizer/Admin dashboard | Client route guard + client TanStack Query                                       | Access token memory-তে; server component private token পাবে না |
+| Checkout success/cancel            | Client page + backend status query                                               | Webhook state async; polling/refetch প্রয়োজন                    |
 
 **Private data server-render করার জন্য module-level shared QueryClient ব্যবহার করা যাবে না।** Server-side prefetch করলে প্রতিটি server request-এর জন্য নতুন QueryClient তৈরি করতে হবে; এক user-এর personalized booking/dashboard cache অন্য user-এর কাছে leak হওয়া চলবে না। এই project-এর প্রথম implementation-এ private routes client-side session bootstrap-এর পর load হবে।
 
@@ -476,25 +476,25 @@ Install করার সময় current compatible stable versions ব্যব�
 
 ### 6.1 Runtime dependencies
 
-| Package | কেন লাগবে |
-|---|---|
-| `next` | Next.js App Router, server rendering, route/layout conventions। |
-| `react`, `react-dom` | UI runtime; Next.js compatible version। |
-| `@tanstack/react-query` | Server state, caching, prefetch/hydration, mutations, invalidation ও polling। |
-| `axios` | Central API client, credentials, Bearer token, interceptors। |
-| `zustand` | Memory-only auth token ও minimal UI state (theme/sidebar)। |
-| `zod` | Client form/query validation; server validation-এর mirror, security boundary নয়। |
-| `react-hook-form` | Form state, field errors ও submission। |
-| `@hookform/resolvers` | React Hook Form + Zod integration। |
-| `@react-oauth/google` | Google Identity credential UI; returned ID token Express backend-এ পাঠানো হবে। |
-| `dayjs` | Date/time display; timezone-aware formatting দরকার হলে plugin setup। |
-| `lucide-react` | Consistent icon system। |
-| `clsx`, `tailwind-merge` | Conditional class এবং Tailwind class conflict handling। |
-| `react-hot-toast` | Consistent success/error feedback; reference client-এর existing pattern। |
-| `@tanstack/react-table` | Admin/user/event/booking/payment tables; server-side manual pagination/sorting। |
-| `recharts` | Organizer/Admin dashboard chart; API real DB aggregation ফেরত দিলে। |
-| `qrcode.react` | Server-issued ticket code/URL-এর QR presentation; bonus/issued ticket scope। |
-| `next-themes` | Optional light/dark/system theme switch; required নয়। |
+| Package                  | কেন লাগবে                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `next`                   | Next.js App Router, server rendering, route/layout conventions।                  |
+| `react`, `react-dom`     | UI runtime; Next.js compatible version।                                          |
+| `@tanstack/react-query`  | Server state, caching, prefetch/hydration, mutations, invalidation ও polling।    |
+| `axios`                  | Central API client, credentials, Bearer token, interceptors।                     |
+| `zustand`                | Memory-only auth token ও minimal UI state (theme/sidebar)।                       |
+| `zod`                    | Client form/query validation; server validation-এর mirror, security boundary নয়। |
+| `react-hook-form`        | Form state, field errors ও submission।                                           |
+| `@hookform/resolvers`    | React Hook Form + Zod integration।                                               |
+| `@react-oauth/google`    | Google Identity credential UI; returned ID token Express backend-এ পাঠানো হবে।   |
+| `dayjs`                  | Date/time display; timezone-aware formatting দরকার হলে plugin setup।             |
+| `lucide-react`           | Consistent icon system।                                                          |
+| `clsx`, `tailwind-merge` | Conditional class এবং Tailwind class conflict handling।                          |
+| `react-hot-toast`        | Consistent success/error feedback; reference client-এর existing pattern।         |
+| `@tanstack/react-table`  | Admin/user/event/booking/payment tables; server-side manual pagination/sorting।  |
+| `recharts`               | Organizer/Admin dashboard chart; API real DB aggregation ফেরত দিলে।              |
+| `qrcode.react`           | Server-issued ticket code/URL-এর QR presentation; bonus/issued ticket scope।     |
+| `next-themes`            | Optional light/dark/system theme switch; required নয়।                            |
 
 **Stripe SDK frontend-এ লাগবে না।** Server hosted Stripe Checkout Session-এর `checkoutUrl` ফেরত দেবে; client `window.location.assign(checkoutUrl)`/safe location redirect করবে। `@stripe/stripe-js` বা card element ব্যবহার করা যাবে না, কারণ এই design-এ card data frontend handle করে না।
 
@@ -603,31 +603,31 @@ API methods server-এর exact field/enum অনুসারে typed হবে
 
 ### 8.1 Authentication endpoints
 
-| Method | Endpoint | Client use | Expected client behaviour |
-|---|---|---|---|
-| `POST` | `/auth/register` | Register form | role পাঠাবে না; success হলে login page/verification flow server response অনুযায়ী |
-| `POST` | `/auth/login` | Login form | credentials; response `data.accessToken`, user info যদি থাকে; refresh cookie browser-এ set হবে |
-| `POST` | `/auth/google` | Google credential button | `{ idToken }` payload পাঠাবে (Server Plan/API contract-এ এই field final করতে হবে) |
-| `POST` | `/auth/refresh` | Auth bootstrap/interceptor | Cookie automatically include; response `data.accessToken` |
-| `POST` | `/auth/logout` | Logout action | Backend revoke; তারপর local state/cache clear |
-| `GET` | `/auth/me` | Current user | Authenticated user, `role`, `status` এবং public profile data |
+| Method | Endpoint         | Client use                 | Expected client behaviour                                                                      |
+| ------ | ---------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST` | `/auth/register` | Register form              | role পাঠাবে না; success হলে login page/verification flow server response অনুযায়ী                |
+| `POST` | `/auth/login`    | Login form                 | credentials; response `data.accessToken`, user info যদি থাকে; refresh cookie browser-এ set হবে |
+| `POST` | `/auth/google`   | Google credential button   | `{ idToken }` payload পাঠাবে (Server Plan/API contract-এ এই field final করতে হবে)              |
+| `POST` | `/auth/refresh`  | Auth bootstrap/interceptor | Cookie automatically include; response `data.accessToken`                                      |
+| `POST` | `/auth/logout`   | Logout action              | Backend revoke; তারপর local state/cache clear                                                  |
+| `GET`  | `/auth/me`       | Current user               | Authenticated user, `role`, `status` এবং public profile data                                   |
 
 ### 8.2 Event/TicketType endpoints
 
-| Method | Endpoint | Client module |
-|---|---|---|
-| `GET` | `/events` | Public event listing; search/filter/sort/pagination |
-| `GET` | `/events/:eventId` | Public event details |
-| `GET` | `/organizer/events` | Organizer own events; status/pagination |
-| `POST` | `/events` | Organizer create draft event |
-| `PATCH` | `/events/:eventId` | Organizer update own event |
-| `DELETE` | `/events/:eventId` | Organizer safe delete; server refusal/cancel policy handle |
-| `POST` | `/events/:eventId/publish` | Publish action |
-| `POST` | `/events/:eventId/cancel` | Cancel action |
-| `GET` | `/events/:eventId/ticket-types` | Event ticket list |
-| `POST` | `/events/:eventId/ticket-types` | Create ticket type |
-| `PATCH` | `/ticket-types/:ticketTypeId` | Update ticket type |
-| `DELETE` | `/ticket-types/:ticketTypeId` | Delete/deactivate ticket type |
+| Method   | Endpoint                        | Client module                                              |
+| -------- | ------------------------------- | ---------------------------------------------------------- |
+| `GET`    | `/events`                       | Public event listing; search/filter/sort/pagination        |
+| `GET`    | `/events/:eventId`              | Public event details                                       |
+| `GET`    | `/organizer/events`             | Organizer own events; status/pagination                    |
+| `POST`   | `/events`                       | Organizer create draft event                               |
+| `PATCH`  | `/events/:eventId`              | Organizer update own event                                 |
+| `DELETE` | `/events/:eventId`              | Organizer safe delete; server refusal/cancel policy handle |
+| `POST`   | `/events/:eventId/publish`      | Publish action                                             |
+| `POST`   | `/events/:eventId/cancel`       | Cancel action                                              |
+| `GET`    | `/events/:eventId/ticket-types` | Event ticket list                                          |
+| `POST`   | `/events/:eventId/ticket-types` | Create ticket type                                         |
+| `PATCH`  | `/ticket-types/:ticketTypeId`   | Update ticket type                                         |
+| `DELETE` | `/ticket-types/:ticketTypeId`   | Delete/deactivate ticket type                              |
 
 Event listing query contract (server-defined):
 
@@ -647,16 +647,16 @@ Event listing query contract (server-defined):
 
 ### 8.3 Booking, Payment ও Ticket endpoints
 
-| Method | Endpoint | Client module | Access/data scope |
-|---|---|---|---|
-| `POST` | `/bookings/checkout` | Booking | Attendee; ticketTypeId + quantity only; returns checkout URL |
-| `GET` | `/bookings/me` | Booking | Current attendee booking history |
-| `GET` | `/bookings/:bookingId` | Booking | Buyer/owner Organizer/Admin according to server scope |
-| `POST` | `/bookings/:bookingId/cancel` | Booking | Buyer and policy only |
-| `GET` | `/payments/me` | Payment | Current attendee payment history |
-| `GET` | `/tickets/me` | Ticket | Current attendee issued tickets |
-| `GET` | `/events/:eventId/tickets` | Ticket | Event owner Organizer/Admin |
-| `POST` | `/events/:eventId/check-in` | Ticket | Organizer own event check-in |
+| Method | Endpoint                      | Client module | Access/data scope                                            |
+| ------ | ----------------------------- | ------------- | ------------------------------------------------------------ |
+| `POST` | `/bookings/checkout`          | Booking       | Attendee; ticketTypeId + quantity only; returns checkout URL |
+| `GET`  | `/bookings/me`                | Booking       | Current attendee booking history                             |
+| `GET`  | `/bookings/:bookingId`        | Booking       | Buyer/owner Organizer/Admin according to server scope        |
+| `POST` | `/bookings/:bookingId/cancel` | Booking       | Buyer and policy only                                        |
+| `GET`  | `/payments/me`                | Payment       | Current attendee payment history                             |
+| `GET`  | `/tickets/me`                 | Ticket        | Current attendee issued tickets                              |
+| `GET`  | `/events/:eventId/tickets`    | Ticket        | Event owner Organizer/Admin                                  |
+| `POST` | `/events/:eventId/check-in`   | Ticket        | Organizer own event check-in                                 |
 
 Checkout payload:
 
@@ -692,29 +692,29 @@ interface CreateCheckoutResponse {
 
 ### 8.4 Dashboard/Admin endpoints
 
-| Method | Endpoint | Client use |
-|---|---|---|
-| `GET` | `/dashboard/me` | Role-aware dashboard real DB stats |
-| `GET` | `/admin/users` | Search/filter/sort/pagination all users |
-| `PATCH` | `/admin/users/:userId/role` | Role change dialog |
-| `PATCH` | `/admin/users/:userId/status` | Block/unblock action |
-| `GET` | `/admin/events` | Admin all events |
-| `GET` | `/admin/bookings` | Admin all bookings |
-| `GET` | `/admin/payments` | Admin all payments |
+| Method  | Endpoint                      | Client use                              |
+| ------- | ----------------------------- | --------------------------------------- |
+| `GET`   | `/dashboard/me`               | Role-aware dashboard real DB stats      |
+| `GET`   | `/admin/users`                | Search/filter/sort/pagination all users |
+| `PATCH` | `/admin/users/:userId/role`   | Role change dialog                      |
+| `PATCH` | `/admin/users/:userId/status` | Block/unblock action                    |
+| `GET`   | `/admin/events`               | Admin all events                        |
+| `GET`   | `/admin/bookings`             | Admin all bookings                      |
+| `GET`   | `/admin/payments`             | Admin all payments                      |
 
 ### 8.5 Error mapping — UI behaviour
 
-| HTTP / code | User-facing behaviour |
-|---|---|
-| `400` validation error | Specific form field/global error দেখাবে; silently ignore নয় |
-| `401` | Refresh attempt; definitive failure হলে logout/returnTo login |
-| `403` | Access denied; user dashboard-এ redirect বা forbidden page |
-| `404` | Not found UI; event deleted/unavailable হলে listing link |
-| `409 SOLD_OUT` / `INSUFFICIENT_INVENTORY` | Availability refetch; user ticket quantity update করতে বলবে |
-| `409` state/idempotency conflict | Server message দেখাবে; duplicate submit আবার auto-run নয় |
-| `422` business rule | Form summary বা action-specific message |
-| `429` | Rate-limit friendly message; retry-after থাকলে respect |
-| `5xx`, network, timeout | Retry UI; data loss না হয় এমন state preserve |
+| HTTP / code                               | User-facing behaviour                                         |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `400` validation error                    | Specific form field/global error দেখাবে; silently ignore নয়   |
+| `401`                                     | Refresh attempt; definitive failure হলে logout/returnTo login |
+| `403`                                     | Access denied; user dashboard-এ redirect বা forbidden page    |
+| `404`                                     | Not found UI; event deleted/unavailable হলে listing link      |
+| `409 SOLD_OUT` / `INSUFFICIENT_INVENTORY` | Availability refetch; user ticket quantity update করতে বলবে   |
+| `409` state/idempotency conflict          | Server message দেখাবে; duplicate submit আবার auto-run নয়      |
+| `422` business rule                       | Form summary বা action-specific message                       |
+| `429`                                     | Rate-limit friendly message; retry-after থাকলে respect        |
+| `5xx`, network, timeout                   | Retry UI; data loss না হয় এমন state preserve                  |
 
 ---
 
@@ -735,16 +735,16 @@ TanStack Query হলো API/database-backed **server state**-এর single clie
 
 Suggested configuration policy:
 
-| Data | staleTime / refetch policy | Notes |
-|---|---|---|
-| Public event list | 30–60 seconds initial; filter query change-এ refetch | Search results দ্রুত update |
-| Event detail | 15–30 seconds; checkout start-এর আগে availability refetch | Inventory cached stale হতে পারে |
-| Auth `/me` | Session bootstrap-এর পরে; focus refetch optional | Logout/block হলে clear |
-| Dashboard stats | 30–60 seconds; key mutation-এর পরে invalidate | Real backend aggregate |
-| Organizer event list | 30 seconds; Event mutation invalidate | Only current organizer |
+| Data                    | staleTime / refetch policy                                         | Notes                            |
+| ----------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| Public event list       | 30–60 seconds initial; filter query change-এ refetch               | Search results দ্রুত update        |
+| Event detail            | 15–30 seconds; checkout start-এর আগে availability refetch          | Inventory cached stale হতে পারে  |
+| Auth `/me`              | Session bootstrap-এর পরে; focus refetch optional                   | Logout/block হলে clear           |
+| Dashboard stats         | 30–60 seconds; key mutation-এর পরে invalidate                      | Real backend aggregate           |
+| Organizer event list    | 30 seconds; Event mutation invalidate                              | Only current organizer           |
 | Booking/payment history | 15–30 seconds; checkout success/webhook pending poll-এর পর refetch | Never optimistic payment success |
-| Ticket detail | 30 seconds; issued ticket after confirmation refetch | Server authority |
-| Admin tables | 15–30 seconds; action success invalidation | Server pagination |
+| Ticket detail           | 30 seconds; issued ticket after confirmation refetch               | Server authority                 |
+| Admin tables            | 15–30 seconds; action success invalidation                         | Server pagination                |
 
 ### 9.2 Query key standard
 
@@ -753,19 +753,18 @@ Query keys module-wise factory function হবে। Example concept:
 ```ts
 export const queryKeys = {
   auth: {
-    me: ["auth", "me"] as const,
+    me: ['auth', 'me'] as const,
   },
   events: {
-    all: ["events"] as const,
-    list: (params: EventListQuery) => ["events", "list", params] as const,
-    detail: (eventId: string) => ["events", "detail", eventId] as const,
-    organizerList: (params: OrganizerEventQuery) =>
-      ["events", "organizer", params] as const,
+    all: ['events'] as const,
+    list: (params: EventListQuery) => ['events', 'list', params] as const,
+    detail: (eventId: string) => ['events', 'detail', eventId] as const,
+    organizerList: (params: OrganizerEventQuery) => ['events', 'organizer', params] as const,
   },
   bookings: {
-    all: ["bookings"] as const,
-    mine: (params: BookingListQuery) => ["bookings", "mine", params] as const,
-    detail: (id: string) => ["bookings", "detail", id] as const,
+    all: ['bookings'] as const,
+    mine: (params: BookingListQuery) => ['bookings', 'mine', params] as const,
+    detail: (id: string) => ['bookings', 'detail', id] as const,
   },
 };
 ```
@@ -774,17 +773,17 @@ Actual project-এ booking/event/payment/ticket/admin/dashboard key আলাদ
 
 ### 9.3 Query invalidation matrix
 
-| Mutation/event | Invalidate/refetch |
-|---|---|
-| Create Event | organizer event list, dashboard stats, relevant event lists |
-| Update Event | event detail, organizer event list, public event list, dashboards |
-| Delete/Cancel/Publish Event | event detail/list, organizer list, admin event list, dashboard |
-| Create/Update/Delete TicketType | event ticket types, event detail/availability, organizer event detail |
-| Create Checkout | booking detail/history, booking dashboard; ticket availability after create; do not mark paid |
-| Webhook success (observed via polling) | booking detail, attendee bookings/payments/tickets, attendee & organizer dashboard, event availability |
-| Cancel Booking | booking detail/history, payment status if server updates, ticket availability only after server says released |
-| Check-in | ticket query, event check-in list, organizer dashboard |
-| Admin role/status change | admin users list/detail; auth `/me` if actor's own role/status changes; session clear if current user blocked |
+| Mutation/event                         | Invalidate/refetch                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Create Event                           | organizer event list, dashboard stats, relevant event lists                                                   |
+| Update Event                           | event detail, organizer event list, public event list, dashboards                                             |
+| Delete/Cancel/Publish Event            | event detail/list, organizer list, admin event list, dashboard                                                |
+| Create/Update/Delete TicketType        | event ticket types, event detail/availability, organizer event detail                                         |
+| Create Checkout                        | booking detail/history, booking dashboard; ticket availability after create; do not mark paid                 |
+| Webhook success (observed via polling) | booking detail, attendee bookings/payments/tickets, attendee & organizer dashboard, event availability        |
+| Cancel Booking                         | booking detail/history, payment status if server updates, ticket availability only after server says released |
+| Check-in                               | ticket query, event check-in list, organizer dashboard                                                        |
+| Admin role/status change               | admin users list/detail; auth `/me` if actor's own role/status changes; session clear if current user blocked |
 
 ### 9.4 TanStack Query + Next.js SSR rules
 
@@ -1052,29 +1051,24 @@ Server configured `success_url`/`cancel_url` frontend routes-এ return কর�
 Client DTO আলাদা রাখতে হবে; Prisma generated types সরাসরি import নয়। Server API contract-এর field names/casing exact হবে। Suggested core types:
 
 ```ts
-export type UserRole = "ATTENDEE" | "ORGANIZER" | "ADMIN";
-export type UserStatus = "ACTIVE" | "BLOCKED";
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+export type UserRole = 'ATTENDEE' | 'ORGANIZER' | 'ADMIN';
+export type UserStatus = 'ACTIVE' | 'BLOCKED';
+export type EventStatus = 'DRAFT' | 'PUBLISHED' | 'CANCELLED' | 'COMPLETED';
 
 export type BookingStatus =
-  | "PENDING_PAYMENT"
-  | "CONFIRMED"
-  | "EXPIRED"
-  | "CANCELLED"
-  | "COMPLETED"
-  | "REFUND_PENDING"
-  | "REFUNDED"
-  | "PAYMENT_REVIEW";
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+  | 'PAYMENT_REVIEW';
 
 export type PaymentStatus =
-  | "PENDING"
-  | "SUCCEEDED"
-  | "FAILED"
-  | "EXPIRED"
-  | "REFUND_PENDING"
-  | "REFUNDED";
+  'PENDING' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED' | 'REFUND_PENDING' | 'REFUNDED';
 
-export type TicketStatus = "ACTIVE" | "USED" | "CANCELLED";
+export type TicketStatus = 'ACTIVE' | 'USED' | 'CANCELLED';
 ```
 
 **Important:** Server enum `PaymentStatus` ও `BookingStatus` exact final names/values freeze হওয়ার পর client types update করতে হবে। Server Plan-এর Booking state machine-এ `PAYMENT_REVIEW` আছে, কিন্তু initial enum bullet list-এ এটি omitted — server schema/contract finalize করার সময় enum-এ add করতে হবে, অথবা explicit mapping define করতে হবে। Client ওই reconciliation ছাড়া status silently map করবে না।
@@ -1108,14 +1102,14 @@ Client শুরু করার আগে server-এর Phase 0 deliverable/API
 
 ## 14. State Management: TanStack Query vs Zustand vs Component State
 
-| State | কোথায় থাকবে | Example |
-|---|---|---|
-| Backend/API state | TanStack Query | Events, TicketTypes, Bookings, Payments, Users, Dashboard |
-| Auth token + current user snapshot | Zustand memory store + `/auth/me` query authoritative fetch | access token, auth initialization, current user |
-| UI state | component `useState` or small Zustand UI store | Sidebar open, modal open, theme, selected tab |
-| URL state | Next `searchParams` / router navigation | Event search, filters, page, sort, admin table filters |
-| Form state | React Hook Form | Event form, ticket type, login, registration |
-| Checkout idempotency attempt | Checkout component/hook state/ref | same attempt retry uses same key; new intentional attempt new key |
+| State                              | কোথায় থাকবে                                                 | Example                                                           |
+| ---------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| Backend/API state                  | TanStack Query                                              | Events, TicketTypes, Bookings, Payments, Users, Dashboard         |
+| Auth token + current user snapshot | Zustand memory store + `/auth/me` query authoritative fetch | access token, auth initialization, current user                   |
+| UI state                           | component `useState` or small Zustand UI store              | Sidebar open, modal open, theme, selected tab                     |
+| URL state                          | Next `searchParams` / router navigation                     | Event search, filters, page, sort, admin table filters            |
+| Form state                         | React Hook Form                                             | Event form, ticket type, login, registration                      |
+| Checkout idempotency attempt       | Checkout component/hook state/ref                           | same attempt retry uses same key; new intentional attempt new key |
 
 **Do not:** event list/bookings/payment state Zustand-এ mirror করা; page query result manually global state-এ copy করা; URL filters এবং local duplicate filters out of sync রাখা; payment status optimisticভাবে `SUCCEEDED` set করা।
 
@@ -1536,6 +1530,7 @@ Server Plan-এর recommended theory topic `Stripe Webhook + Atomic Ticket Rese
 ## 20. Final Hiring Requirement Acceptance Checklist
 
 ### Roles & Dashboard
+
 - [ ] `ATTENDEE`, `ORGANIZER`, `ADMIN` roles consistent।
 - [ ] Login-এর পরে role-specific dashboard landing।
 - [ ] প্রত্যেক role-এর menu ও data আলাদা।
@@ -1543,6 +1538,7 @@ Server Plan-এর recommended theory topic `Stripe Webhook + Atomic Ticket Rese
 - [ ] Admin all users দেখতে, role change করতে, block/unblock করতে পারে।
 
 ### Authentication & JWT
+
 - [ ] Email/password register/login।
 - [ ] Google login; server ID token verify করে।
 - [ ] Private API request-এ access JWT header।
@@ -1553,6 +1549,7 @@ Server Plan-এর recommended theory topic `Stripe Webhook + Atomic Ticket Rese
 - [ ] কোনো JWT/refresh secret localStorage বা source code-এ নেই।
 
 ### CRUD & Data Access
+
 - [ ] Organizer Event full create/read/update/delete/publish/cancel UI।
 - [ ] Organizer TicketType full create/read/update/delete/deactivate UI।
 - [ ] User শুধু নিজের/নিজের event resource edit/delete করতে পারে; server ownership enforce করে।
@@ -1561,6 +1558,7 @@ Server Plan-এর recommended theory topic `Stripe Webhook + Atomic Ticket Rese
 - [ ] Client forms Zod validation + backend Zod errors handle করে।
 
 ### Booking & Stripe
+
 - [ ] Public event browse/details।
 - [ ] Ticket quantity select and checkout start।
 - [ ] Checkout body has no client-trusted price/total/buyer ID।
@@ -1572,6 +1570,7 @@ Server Plan-এর recommended theory topic `Stripe Webhook + Atomic Ticket Rese
 - [ ] Double submit/409 sold out gracefully handled।
 
 ### UI, Deployment & Code
+
 - [ ] Mobile/tablet/desktop responsive।
 - [ ] Loading, empty, error, retry, pending mutation states।
 - [ ] Public Next.js pages server-rendered where appropriate।

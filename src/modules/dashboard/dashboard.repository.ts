@@ -89,59 +89,58 @@ export class DashboardRepository {
       revenueByCurrency,
       upcomingEvents,
       recentBookings,
-    ] =
-      await prisma.$transaction([
-        prisma.event.groupBy({
-          by: ['status'],
-          where: eventWhere,
-          _count: { _all: true },
-        }),
-        prisma.ticketType.aggregate({
-          where: { event: { is: { organizerId } } },
-          _sum: { soldQuantity: true },
-        }),
-        prisma.booking.count({
-          where: { ...bookingEventWhere, status: 'PENDING_PAYMENT' },
-        }),
-        prisma.booking.count({
-          where: { ...bookingEventWhere, status: 'CONFIRMED' },
-        }),
-        prisma.payment.groupBy({
-          by: ['currency'],
-          where: paymentEventWhere,
-          _sum: { amount: true },
-          _count: { _all: true },
-        }),
-        prisma.event.findMany({
-          where: { ...eventWhere, status: 'PUBLISHED', startsAt: { gt: now } },
-          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-          take: 5,
-          select: { id: true, title: true, startsAt: true, city: true, venue: true },
-        }),
-        prisma.booking.findMany({
-          where: bookingEventWhere,
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: 5,
-          select: {
-            id: true,
-            bookingCode: true,
-            status: true,
-            totalAmount: true,
-            currency: true,
-            createdAt: true,
-            buyer: { select: { id: true, name: true } },
-            items: {
-              take: 3,
-              orderBy: [{ id: 'asc' }],
-              select: {
-                ticketNameSnapshot: true,
-                quantity: true,
-                ticketType: { select: { event: { select: { id: true, title: true } } } },
-              },
+    ] = await prisma.$transaction([
+      prisma.event.groupBy({
+        by: ['status'],
+        where: eventWhere,
+        _count: { _all: true },
+      }),
+      prisma.ticketType.aggregate({
+        where: { event: { is: { organizerId } } },
+        _sum: { soldQuantity: true },
+      }),
+      prisma.booking.count({
+        where: { ...bookingEventWhere, status: 'PENDING_PAYMENT' },
+      }),
+      prisma.booking.count({
+        where: { ...bookingEventWhere, status: 'CONFIRMED' },
+      }),
+      prisma.payment.groupBy({
+        by: ['currency'],
+        where: paymentEventWhere,
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.event.findMany({
+        where: { ...eventWhere, status: 'PUBLISHED', startsAt: { gt: now } },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        take: 5,
+        select: { id: true, title: true, startsAt: true, city: true, venue: true },
+      }),
+      prisma.booking.findMany({
+        where: bookingEventWhere,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 5,
+        select: {
+          id: true,
+          bookingCode: true,
+          status: true,
+          totalAmount: true,
+          currency: true,
+          createdAt: true,
+          buyer: { select: { id: true, name: true } },
+          items: {
+            take: 3,
+            orderBy: [{ id: 'asc' }],
+            select: {
+              ticketNameSnapshot: true,
+              quantity: true,
+              ticketType: { select: { event: { select: { id: true, title: true } } } },
             },
           },
-        }),
-      ]);
+        },
+      }),
+    ]);
 
     return {
       role: 'ORGANIZER' as const,
@@ -172,51 +171,50 @@ export class DashboardRepository {
       paymentSummary,
       recentPayments,
       recentActions,
-    ] =
-      await prisma.$transaction([
-        prisma.user.count(),
-        prisma.user.count({ where: { status: 'ACTIVE' } }),
-        prisma.user.count({ where: { status: 'BLOCKED' } }),
-        prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
-        prisma.event.groupBy({ by: ['status'], _count: { _all: true } }),
-        prisma.booking.groupBy({ by: ['status'], _count: { _all: true } }),
-        prisma.payment.groupBy({
-          by: ['status', 'currency'],
-          _sum: { amount: true },
-          _count: { _all: true },
-        }),
-        prisma.payment.findMany({
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: 5,
-          select: {
-            id: true,
-            status: true,
-            amount: true,
-            currency: true,
-            createdAt: true,
-            booking: {
-              select: {
-                id: true,
-                bookingCode: true,
-                status: true,
-                buyer: { select: { id: true, name: true, email: true } },
-              },
+    ] = await prisma.$transaction([
+      prisma.user.count(),
+      prisma.user.count({ where: { status: 'ACTIVE' } }),
+      prisma.user.count({ where: { status: 'BLOCKED' } }),
+      prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
+      prisma.event.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.booking.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.payment.groupBy({
+        by: ['status', 'currency'],
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.payment.findMany({
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 5,
+        select: {
+          id: true,
+          status: true,
+          amount: true,
+          currency: true,
+          createdAt: true,
+          booking: {
+            select: {
+              id: true,
+              bookingCode: true,
+              status: true,
+              buyer: { select: { id: true, name: true, email: true } },
             },
           },
-        }),
-        prisma.auditLog.findMany({
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: 8,
-          select: {
-            id: true,
-            action: true,
-            entityType: true,
-            entityId: true,
-            createdAt: true,
-            actor: { select: { id: true, name: true } },
-          },
-        }),
-      ]);
+        },
+      }),
+      prisma.auditLog.findMany({
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 8,
+        select: {
+          id: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          createdAt: true,
+          actor: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
 
     const totalsByCurrency = new Map<
       string,

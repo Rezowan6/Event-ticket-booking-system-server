@@ -113,9 +113,7 @@ export class EventRepository {
     const where: Prisma.EventWhereInput = {
       status: 'PUBLISHED',
       ...(query.category ? { category: query.category } : {}),
-      ...(query.city
-        ? { city: { equals: query.city, mode: 'insensitive' } }
-        : {}),
+      ...(query.city ? { city: { equals: query.city, mode: 'insensitive' } } : {}),
       ...(query.search
         ? {
             OR: [

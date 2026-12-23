@@ -35,34 +35,34 @@
 
 শুধু তিনটি role থাকবে:
 
-| Role | কাজ ও অনুমতি |
-|---|---|
-| `ATTENDEE` | Public event browse/search; নিজের booking তৈরি ও দেখা; নিজের ticket/history দেখা; policy অনুমতি দিলে নিজের booking cancel করা; নিজের profile update করা। |
-| `ORGANIZER` | নিজের event ও ticket type তৈরি, দেখা, update, publish/cancel করা; নিজের event-এর bookings, ticket sales, revenue ও check-in overview দেখা; অন্য Organizer-এর data দেখা বা পরিবর্তন করা যাবে না। |
-| `ADMIN` | সব users/events/bookings/payments দেখা; user role পরিবর্তন; user block/unblock; platform-wide stats ও payment overview দেখা; প্রয়োজন অনুযায়ী event/account moderation। Admin-এর sensitive action audit log-এ রাখতে হবে। |
+| Role        | কাজ ও অনুমতি                                                                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ATTENDEE`  | Public event browse/search; নিজের booking তৈরি ও দেখা; নিজের ticket/history দেখা; policy অনুমতি দিলে নিজের booking cancel করা; নিজের profile update করা।                                                              |
+| `ORGANIZER` | নিজের event ও ticket type তৈরি, দেখা, update, publish/cancel করা; নিজের event-এর bookings, ticket sales, revenue ও check-in overview দেখা; অন্য Organizer-এর data দেখা বা পরিবর্তন করা যাবে না।                        |
+| `ADMIN`     | সব users/events/bookings/payments দেখা; user role পরিবর্তন; user block/unblock; platform-wide stats ও payment overview দেখা; প্রয়োজন অনুযায়ী event/account moderation। Admin-এর sensitive action audit log-এ রাখতে হবে। |
 
 **Role assignment policy:** Public registration-এ client কখনো role পাঠাতে পারবে না; server সব নতুন account-কে `ATTENDEE` করবে। `ORGANIZER` promotion কেবল Admin-এর authorized action বা নির্ধারিত organizer-approval flow দিয়ে হবে। `ADMIN` role public registration, Google payload বা সাধারণ user update দিয়ে পাওয়া যাবে না।
 
 ### 2.3 Mandatory requirement mapping
 
-| Hiring requirement | এই server-এ implementation |
-|---|---|
-| 2–3 roles এবং role-wise dashboard | `ATTENDEE`, `ORGANIZER`, `ADMIN`; `/dashboard/me` role অনুযায়ী আলাদা database aggregation ফেরত দেবে। |
-| Admin user list, role change, block | Admin-only `/admin/users` endpoints; audit log ও last-admin protection। |
-| Email/password auth | Register, login, refresh, logout, me; password hash, JWT verification। |
-| Google login | Google ID token server-side verification; account linking safety। |
-| JWT এবং role middleware | সব private API-তে `authenticate`; role-specific route-এ `authorize`। Role/status database থেকে authoritative হবে। |
-| Private frontend routes | Frontend contract-এ protected route ও `returnTo` redirect support; server `/auth/me` দেয়। |
-| Full CRUD at least two tables | Organizer-owned `Event` এবং `TicketType` full CRUD; attendee-owned profile/booking actions-ও ownership protected। |
-| Owner-only edit/delete | Service/Repository query-তে `organizerId` বা `buyerId` দিয়ে ownership enforce। |
-| Search/filter/sort/pagination | Public event listing এবং Admin user listing server-side query support করবে। |
-| Client + server validation | Server Zod validation বাধ্যতামূলক; frontend একই contract অনুসরণ করবে। |
-| Browse → details → book → pay → database | Public events → event detail → booking hold → Stripe Checkout → verified webhook → confirmed booking/ticket। |
-| Server-side payment verification | Stripe signature verified webhook ছাড়া booking paid/confirmed হবে না। |
-| Booking status/business rule | Booking state machine, ticket inventory hold, no overselling, expiry/release। |
-| User history/payment status | Attendee নিজের booking/payment history দেখতে পারবে। |
-| Admin payment overview | Admin dashboard ও paginated payments endpoint। |
-| Deployment and reload-safe API | Express production server; health endpoint; Prisma migrations; CORS/proxy configuration। |
+| Hiring requirement                       | এই server-এ implementation                                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 2–3 roles এবং role-wise dashboard        | `ATTENDEE`, `ORGANIZER`, `ADMIN`; `/dashboard/me` role অনুযায়ী আলাদা database aggregation ফেরত দেবে।               |
+| Admin user list, role change, block      | Admin-only `/admin/users` endpoints; audit log ও last-admin protection।                                           |
+| Email/password auth                      | Register, login, refresh, logout, me; password hash, JWT verification।                                            |
+| Google login                             | Google ID token server-side verification; account linking safety।                                                 |
+| JWT এবং role middleware                  | সব private API-তে `authenticate`; role-specific route-এ `authorize`। Role/status database থেকে authoritative হবে। |
+| Private frontend routes                  | Frontend contract-এ protected route ও `returnTo` redirect support; server `/auth/me` দেয়।                         |
+| Full CRUD at least two tables            | Organizer-owned `Event` এবং `TicketType` full CRUD; attendee-owned profile/booking actions-ও ownership protected। |
+| Owner-only edit/delete                   | Service/Repository query-তে `organizerId` বা `buyerId` দিয়ে ownership enforce।                                    |
+| Search/filter/sort/pagination            | Public event listing এবং Admin user listing server-side query support করবে।                                       |
+| Client + server validation               | Server Zod validation বাধ্যতামূলক; frontend একই contract অনুসরণ করবে।                                                |
+| Browse → details → book → pay → database | Public events → event detail → booking hold → Stripe Checkout → verified webhook → confirmed booking/ticket।      |
+| Server-side payment verification         | Stripe signature verified webhook ছাড়া booking paid/confirmed হবে না।                                             |
+| Booking status/business rule             | Booking state machine, ticket inventory hold, no overselling, expiry/release।                                     |
+| User history/payment status              | Attendee নিজের booking/payment history দেখতে পারবে।                                                               |
+| Admin payment overview                   | Admin dashboard ও paginated payments endpoint।                                                                    |
+| Deployment and reload-safe API           | Express production server; health endpoint; Prisma migrations; CORS/proxy configuration।                          |
 
 ---
 
@@ -76,14 +76,14 @@ Reference-এর Sequelize/MySQL model/configuration copy করা যাবে
 
 ### 3.2 Layer responsibility
 
-| Layer | দায়িত্ব | যা করা যাবে না |
-|---|---|---|
-| `repository` | Prisma query, filtering, pagination, transaction-এর query helper, database read/write। | HTTP request/response, role policy, Stripe SDK orchestration। |
-| `service` | Business rules, ownership, status transition, transaction orchestration, Stripe gateway call orchestration। | Express `Request`/`Response` সরাসরি ব্যবহার। |
-| `controller` | Request data service-এ পাঠানো, HTTP status/response ফেরত দেওয়া। | Prisma query বা business logic লেখা। |
-| `routes` | Endpoint composition; auth, role middleware, validation, controller wiring। | Business rule implement করা। |
-| `validation` | Zod schema for body/params/query। | Database mutation বা authorization করা। |
-| `interface` / `types` | DTO, service input/output, shared module type। | Duplicate model definition তৈরি করা। |
+| Layer                 | দায়িত্ব                                                                                                      | যা করা যাবে না                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `repository`          | Prisma query, filtering, pagination, transaction-এর query helper, database read/write।                      | HTTP request/response, role policy, Stripe SDK orchestration। |
+| `service`             | Business rules, ownership, status transition, transaction orchestration, Stripe gateway call orchestration। | Express `Request`/`Response` সরাসরি ব্যবহার।                   |
+| `controller`          | Request data service-এ পাঠানো, HTTP status/response ফেরত দেওয়া।                                             | Prisma query বা business logic লেখা।                          |
+| `routes`              | Endpoint composition; auth, role middleware, validation, controller wiring।                                 | Business rule implement করা।                                  |
+| `validation`          | Zod schema for body/params/query।                                                                           | Database mutation বা authorization করা।                       |
+| `interface` / `types` | DTO, service input/output, shared module type।                                                              | Duplicate model definition তৈরি করা।                          |
 
 ### 3.3 Mandatory implementation conventions
 
@@ -248,24 +248,24 @@ Package version project setup-এর সময় compatible current stable version
 
 ### 5.1 Runtime dependencies
 
-| Package | কেন লাগবে |
-|---|---|
-| `express` | HTTP API server; Express 5 preferred। |
-| `@prisma/client` | PostgreSQL query ও transaction। |
-| `stripe` | Stripe Checkout Session, webhook event এবং refund API। |
-| `bcrypt` | Password hash/compare। |
-| `jsonwebtoken` | Access JWT এবং refresh JWT sign/verify। |
-| `google-auth-library` | Google ID token server-side verify। Passport প্রয়োজন হবে না, যদি ID-token flow ব্যবহার করা হয়। |
-| `zod` | Body/params/query/environment validation। |
-| `helmet` | HTTP security headers। |
-| `cors` | নির্দিষ্ট frontend origin allow করা। |
-| `cookie-parser` | HttpOnly refresh-token cookie পড়া। |
-| `express-rate-limit` | Login/register/refresh/checkout/API abuse protection। |
-| `dotenv` | Local environment loading; production-এ hosting environment variables ব্যবহার। |
-| `pino` + `pino-http` | Structured logging এবং request logging। |
-| `qrcode` | Bonus ticket QR render/generate; raw ticket secret expose না করে random ticket code ব্যবহার। |
-| `resend` অথবা `nodemailer` | Optional booking confirmation ও account email। একটিই বেছে নিতে হবে। |
-| `node-cron` | Optional booking hold expiry cleanup job; deployment platform cron থাকলে সেটিও ব্যবহার করা যায়। |
+| Package                    | কেন লাগবে                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `express`                  | HTTP API server; Express 5 preferred।                                                          |
+| `@prisma/client`           | PostgreSQL query ও transaction।                                                                |
+| `stripe`                   | Stripe Checkout Session, webhook event এবং refund API।                                         |
+| `bcrypt`                   | Password hash/compare।                                                                         |
+| `jsonwebtoken`             | Access JWT এবং refresh JWT sign/verify।                                                        |
+| `google-auth-library`      | Google ID token server-side verify। Passport প্রয়োজন হবে না, যদি ID-token flow ব্যবহার করা হয়।   |
+| `zod`                      | Body/params/query/environment validation।                                                      |
+| `helmet`                   | HTTP security headers।                                                                         |
+| `cors`                     | নির্দিষ্ট frontend origin allow করা।                                                             |
+| `cookie-parser`            | HttpOnly refresh-token cookie পড়া।                                                             |
+| `express-rate-limit`       | Login/register/refresh/checkout/API abuse protection।                                          |
+| `dotenv`                   | Local environment loading; production-এ hosting environment variables ব্যবহার।                  |
+| `pino` + `pino-http`       | Structured logging এবং request logging।                                                        |
+| `qrcode`                   | Bonus ticket QR render/generate; raw ticket secret expose না করে random ticket code ব্যবহার।    |
+| `resend` অথবা `nodemailer` | Optional booking confirmation ও account email। একটিই বেছে নিতে হবে।                            |
+| `node-cron`                | Optional booking hold expiry cleanup job; deployment platform cron থাকলে সেটিও ব্যবহার করা যায়। |
 
 ### 5.2 Development dependencies
 
@@ -386,19 +386,19 @@ TRUST_PROXY=false
 
 ### 7.1 Core models
 
-| Model | গুরুত্বপূর্ণ fields | উদ্দেশ্য |
-|---|---|---|
-| `User` | `id`, `name`, `email` unique, `passwordHash?`, `role`, `status`, `emailVerifiedAt?`, `createdAt`, `updatedAt` | সব account, role ও active/blocked status। Google-only user-এর passwordHash null হতে পারে। |
-| `OAuthAccount` | `id`, `userId`, `provider`, `providerAccountId`, `createdAt`; unique `(provider, providerAccountId)` | Google identity link; একই Google account duplicate হওয়া আটকাবে। |
-| `RefreshToken` | `id`, `userId`, `tokenHash` unique, `familyId`, `expiresAt`, `revokedAt?`, `replacedByTokenHash?`, timestamps | Hashed refresh-token storage, rotation ও logout/reuse detection। |
-| `Event` | `id`, `organizerId`, `title`, `slug` unique, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, `status`, `imageUrl?`, timestamps | Organizer-owned event; required normalized category slug public discovery filter-এর জন্য ব্যবহৃত হবে। |
-| `TicketType` | `id`, `eventId`, `name`, `description?`, `priceAmount`, `currency`, `totalQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`, `salesStartAt?`, `salesEndAt?`, `isActive` | Event-এর ticket tier এবং inventory। |
-| `Booking` | `id`, `bookingCode` unique, `buyerId`, `status`, `totalAmount`, `currency`, `idempotencyKey?`, `holdExpiresAt?`, `paymentReviewReason?`, `paymentReviewAt?`, `paymentReviewResolvedAt?`, timestamps | Attendee-এর booking/checkout lifecycle; late-payment/refund review metadata। |
-| `BookingItem` | `id`, `bookingId`, `ticketTypeId`, `ticketNameSnapshot`, `unitPriceSnapshot`, `quantity`, `lineTotal` | Booking-এর সময় ticket name/price snapshot। |
-| `Payment` | `id`, `bookingId`, `provider`, `status`, `amount`, `currency`, `stripeCheckoutSessionId` unique, `stripePaymentIntentId?` unique, `failureReason?`, timestamps | একাধিক payment attempt-এর record ও payment status। |
-| `IssuedTicket` | `id`, `ticketCode` unique, `bookingItemId`, `eventId`, `ownerId`, `status`, `checkedInAt?`, `checkedInBy?`, timestamps | Payment confirmed হওয়ার পর issue হওয়া individual ticket। |
-| `StripeWebhookEvent` | `id`, `stripeEventId` unique, `eventType`, `processingStatus`, `processedAt?`, timestamps | Duplicate webhook idempotency ও processing record। |
-| `AuditLog` | `id`, `actorId?`, `action`, `entityType`, `entityId`, `metadata` JSON, `ipAddress?`, `createdAt` | Admin/critical business action trail। |
+| Model                | গুরুত্বপূর্ণ fields                                                                                                                                                                                      | উদ্দেশ্য                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `User`               | `id`, `name`, `email` unique, `passwordHash?`, `role`, `status`, `emailVerifiedAt?`, `createdAt`, `updatedAt`                                                                                       | সব account, role ও active/blocked status। Google-only user-এর passwordHash null হতে পারে।          |
+| `OAuthAccount`       | `id`, `userId`, `provider`, `providerAccountId`, `createdAt`; unique `(provider, providerAccountId)`                                                                                                | Google identity link; একই Google account duplicate হওয়া আটকাবে।                                    |
+| `RefreshToken`       | `id`, `userId`, `tokenHash` unique, `familyId`, `expiresAt`, `revokedAt?`, `replacedByTokenHash?`, timestamps                                                                                       | Hashed refresh-token storage, rotation ও logout/reuse detection।                                   |
+| `Event`              | `id`, `organizerId`, `title`, `slug` unique, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, `status`, `imageUrl?`, timestamps                                        | Organizer-owned event; required normalized category slug public discovery filter-এর জন্য ব্যবহৃত হবে। |
+| `TicketType`         | `id`, `eventId`, `name`, `description?`, `priceAmount`, `currency`, `totalQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`, `salesStartAt?`, `salesEndAt?`, `isActive`            | Event-এর ticket tier এবং inventory।                                                                |
+| `Booking`            | `id`, `bookingCode` unique, `buyerId`, `status`, `totalAmount`, `currency`, `idempotencyKey?`, `holdExpiresAt?`, `paymentReviewReason?`, `paymentReviewAt?`, `paymentReviewResolvedAt?`, timestamps | Attendee-এর booking/checkout lifecycle; late-payment/refund review metadata।                       |
+| `BookingItem`        | `id`, `bookingId`, `ticketTypeId`, `ticketNameSnapshot`, `unitPriceSnapshot`, `quantity`, `lineTotal`                                                                                               | Booking-এর সময় ticket name/price snapshot।                                                         |
+| `Payment`            | `id`, `bookingId`, `provider`, `status`, `amount`, `currency`, `stripeCheckoutSessionId` unique, `stripePaymentIntentId?` unique, `failureReason?`, timestamps                                      | একাধিক payment attempt-এর record ও payment status।                                                 |
+| `IssuedTicket`       | `id`, `ticketCode` unique, `bookingItemId`, `eventId`, `ownerId`, `status`, `checkedInAt?`, `checkedInBy?`, timestamps                                                                              | Payment confirmed হওয়ার পর issue হওয়া individual ticket।                                           |
+| `StripeWebhookEvent` | `id`, `stripeEventId` unique, `eventType`, `processingStatus`, `processedAt?`, timestamps                                                                                                           | Duplicate webhook idempotency ও processing record।                                                 |
+| `AuditLog`           | `id`, `actorId?`, `action`, `entityType`, `entityId`, `metadata` JSON, `ipAddress?`, `createdAt`                                                                                                    | Admin/critical business action trail।                                                              |
 
 ### 7.2 Enums / state values
 
@@ -467,14 +467,14 @@ Prisma migration-এ প্রয়োজন হলে PostgreSQL `CHECK` constrai
 
 ### 8.1 Auth APIs
 
-| Method | Endpoint | Access | কাজ |
-|---|---|---|---|
-| `POST` | `/auth/register` | Public | Email/password register; default role `ATTENDEE`। |
-| `POST` | `/auth/login` | Public | Credentials verify; access JWT + refresh cookie। |
-| `POST` | `/auth/google` | Public | Google ID token verify করে login/register। |
-| `POST` | `/auth/refresh` | Refresh cookie + CSRF | Refresh token rotate করে নতুন access token। |
-| `POST` | `/auth/logout` | Auth/refresh cookie | Refresh token revoke ও cookie clear। |
-| `GET` | `/auth/me` | Authenticated | Current user ও role/status data। |
+| Method | Endpoint         | Access                | কাজ                                               |
+| ------ | ---------------- | --------------------- | ------------------------------------------------- |
+| `POST` | `/auth/register` | Public                | Email/password register; default role `ATTENDEE`। |
+| `POST` | `/auth/login`    | Public                | Credentials verify; access JWT + refresh cookie।  |
+| `POST` | `/auth/google`   | Public                | Google ID token verify করে login/register।        |
+| `POST` | `/auth/refresh`  | Refresh cookie + CSRF | Refresh token rotate করে নতুন access token।        |
+| `POST` | `/auth/logout`   | Auth/refresh cookie   | Refresh token revoke ও cookie clear।              |
+| `GET`  | `/auth/me`       | Authenticated         | Current user ও role/status data।                  |
 
 `POST /auth/google` body exact `{ idToken: string }`। Register success-এ `data` হবে `PublicUser` (HTTP 201; session create হবে না)। Login, Google login ও refresh success-এ `data: { accessToken: string }`; refresh cookie server-set/rotate হবে। Client এরপর `GET /auth/me` call করে authoritative `PublicUser` নেবে। `GET /auth/me`-এর `data` সরাসরি `PublicUser`; logout-এর `data: { loggedOut: true }`। PublicUser-এ `id`, `name`, `email`, `role`, `status` ও safe profile timestamps থাকবে; password/token data থাকবে না。
 
@@ -482,53 +482,53 @@ Optional: `POST /auth/forgot-password`, `POST /auth/reset-password`, email verif
 
 ### 8.2 Event APIs
 
-| Method | Endpoint | Access | কাজ |
-|---|---|---|---|
-| `GET` | `/events` | Public | Published event list; server-side search/filter/sort/pagination। |
-| `GET` | `/organizer/events` | Organizer | নিজের draft/published/cancelled events list; status filter ও pagination। |
-| `GET` | `/events/:eventId` | Public | Event details, active ticket types, available quantity। |
-| `POST` | `/events` | Organizer | নিজের draft event create। |
-| `PATCH` | `/events/:eventId` | Owner Organizer/Admin policy | Event update; ownership enforce। |
-| `DELETE` | `/events/:eventId` | Owner Organizer/Admin policy | শুধু safe draft/no booking হলে hard delete; অন্যথায় cancel/archive policy। |
-| `POST` | `/events/:eventId/publish` | Owner Organizer | Publish rule validate করে public করা। |
-| `POST` | `/events/:eventId/cancel` | Owner Organizer/Admin | Event cancel; affected bookings/refund policy process। |
+| Method   | Endpoint                   | Access                       | কাজ                                                                      |
+| -------- | -------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
+| `GET`    | `/events`                  | Public                       | Published event list; server-side search/filter/sort/pagination।         |
+| `GET`    | `/organizer/events`        | Organizer                    | নিজের draft/published/cancelled events list; status filter ও pagination। |
+| `GET`    | `/events/:eventId`         | Public                       | Event details, active ticket types, available quantity।                  |
+| `POST`   | `/events`                  | Organizer                    | নিজের draft event create।                                                |
+| `PATCH`  | `/events/:eventId`         | Owner Organizer/Admin policy | Event update; ownership enforce।                                         |
+| `DELETE` | `/events/:eventId`         | Owner Organizer/Admin policy | শুধু safe draft/no booking হলে hard delete; অন্যথায় cancel/archive policy।  |
+| `POST`   | `/events/:eventId/publish` | Owner Organizer              | Publish rule validate করে public করা।                                    |
+| `POST`   | `/events/:eventId/cancel`  | Owner Organizer/Admin        | Event cancel; affected bookings/refund policy process।                   |
 
 ### 8.3 Ticket Type APIs
 
-| Method | Endpoint | Access | কাজ |
-|---|---|---|---|
-| `GET` | `/events/:eventId/ticket-types` | Public if event published; owner/admin otherwise | Ticket tier list। |
-| `POST` | `/events/:eventId/ticket-types` | Event owner Organizer | Ticket tier create। |
-| `PATCH` | `/ticket-types/:ticketTypeId` | Event owner Organizer | Name/description/price/sales window update; inventory rules validate। |
-| `DELETE` | `/ticket-types/:ticketTypeId` | Event owner Organizer | কোনো reserved/sold ticket না থাকলে delete; অন্যথায় deactivate। |
+| Method   | Endpoint                        | Access                                           | কাজ                                                                   |
+| -------- | ------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
+| `GET`    | `/events/:eventId/ticket-types` | Public if event published; owner/admin otherwise | Ticket tier list।                                                     |
+| `POST`   | `/events/:eventId/ticket-types` | Event owner Organizer                            | Ticket tier create।                                                   |
+| `PATCH`  | `/ticket-types/:ticketTypeId`   | Event owner Organizer                            | Name/description/price/sales window update; inventory rules validate। |
+| `DELETE` | `/ticket-types/:ticketTypeId`   | Event owner Organizer                            | কোনো reserved/sold ticket না থাকলে delete; অন্যথায় deactivate।         |
 
 ### 8.4 Booking, Payment ও Ticket APIs
 
-| Method | Endpoint | Access | কাজ |
-|---|---|---|---|
-| `POST` | `/bookings/checkout` | Attendee | Ticket quantities validate, inventory hold, booking/payment create, Stripe Checkout URL return। |
-| `GET` | `/bookings/me` | Attendee | নিজের booking history, filters, pagination। |
-| `GET` | `/bookings/:bookingId` | Buyer/owner Organizer/Admin অনুযায়ী scoped | Booking details ও payment status। |
-| `POST` | `/bookings/:bookingId/cancel` | Booking owner; policy অনুমতি দিলে | Cancel/refund policy apply; direct status update নয়। |
-| `GET` | `/payments/me` | Attendee | নিজের payments/history। |
-| `GET` | `/tickets/me` | Attendee | নিজের issued tickets ও status। |
-| `GET` | `/events/:eventId/tickets` | Event owner Organizer/Admin | Event-এর issued tickets list; sensitive data minimize। |
-| `POST` | `/events/:eventId/check-in` | Event owner Organizer | QR/ticket code verify করে একবার check-in। |
+| Method | Endpoint                      | Access                                    | কাজ                                                                                             |
+| ------ | ----------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `POST` | `/bookings/checkout`          | Attendee                                  | Ticket quantities validate, inventory hold, booking/payment create, Stripe Checkout URL return। |
+| `GET`  | `/bookings/me`                | Attendee                                  | নিজের booking history, filters, pagination।                                                     |
+| `GET`  | `/bookings/:bookingId`        | Buyer/owner Organizer/Admin অনুযায়ী scoped | Booking details ও payment status।                                                               |
+| `POST` | `/bookings/:bookingId/cancel` | Booking owner; policy অনুমতি দিলে          | Cancel/refund policy apply; direct status update নয়।                                            |
+| `GET`  | `/payments/me`                | Attendee                                  | নিজের payments/history।                                                                         |
+| `GET`  | `/tickets/me`                 | Attendee                                  | নিজের issued tickets ও status।                                                                  |
+| `GET`  | `/events/:eventId/tickets`    | Event owner Organizer/Admin               | Event-এর issued tickets list; sensitive data minimize।                                          |
+| `POST` | `/events/:eventId/check-in`   | Event owner Organizer                     | QR/ticket code verify করে একবার check-in।                                                       |
 
 ### 8.5 Dashboard ও Admin APIs
 
-| Method | Endpoint | Access | কাজ |
-|---|---|---|---|
-| `GET` | `/dashboard/me` | Authenticated | Current role অনুযায়ী dashboard data। |
-| `GET` | `/admin/users` | Admin | Search/filter/sort/paginate all users। |
-| `PATCH` | `/admin/users/:userId/role` | Admin | Role change; audit log + protection। |
-| `PATCH` | `/admin/users/:userId/status` | Admin | Block/unblock; blocked user-এর sessions invalidate/reject। |
-| `GET` | `/admin/events` | Admin | All events, moderation view। |
-| `GET` | `/admin/bookings` | Admin | All bookings, status filters। |
-| `GET` | `/admin/payments` | Admin | All payments ও Stripe references/status। |
-| `POST` | `/admin/bookings/:bookingId/refund` | Admin | Eligible `PAYMENT_REVIEW` booking-এর full refund initiate; webhook confirmed না হওয়া পর্যন্ত `REFUND_PENDING`। |
-| `GET` | `/health` | Public/basic | Liveness। |
-| `GET` | `/health/ready` | Internal/optional protected | DB connectivity/readiness। |
+| Method  | Endpoint                            | Access                      | কাজ                                                                                                          |
+| ------- | ----------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`   | `/dashboard/me`                     | Authenticated               | Current role অনুযায়ী dashboard data।                                                                          |
+| `GET`   | `/admin/users`                      | Admin                       | Search/filter/sort/paginate all users।                                                                       |
+| `PATCH` | `/admin/users/:userId/role`         | Admin                       | Role change; audit log + protection।                                                                         |
+| `PATCH` | `/admin/users/:userId/status`       | Admin                       | Block/unblock; blocked user-এর sessions invalidate/reject।                                                   |
+| `GET`   | `/admin/events`                     | Admin                       | All events, moderation view।                                                                                 |
+| `GET`   | `/admin/bookings`                   | Admin                       | All bookings, status filters।                                                                                |
+| `GET`   | `/admin/payments`                   | Admin                       | All payments ও Stripe references/status।                                                                     |
+| `POST`  | `/admin/bookings/:bookingId/refund` | Admin                       | Eligible `PAYMENT_REVIEW` booking-এর full refund initiate; webhook confirmed না হওয়া পর্যন্ত `REFUND_PENDING`। |
+| `GET`   | `/health`                           | Public/basic                | Liveness।                                                                                                    |
+| `GET`   | `/health/ready`                     | Internal/optional protected | DB connectivity/readiness।                                                                                   |
 
 `POST /admin/bookings/:bookingId/refund` request body `{ reason: string }`; এটি full-refund-only MVP action এবং শুধু Admin ব্যবহার করবে। At minimum `PAYMENT_REVIEW` + Payment `SUCCEEDED` state eligible। Success-এ Booking ও Payment `REFUND_PENDING` হবে এবং response `data: { bookingId, bookingStatus: "REFUND_PENDING", paymentStatus: "REFUND_PENDING" }` ফেরত দেবে। Verified Stripe refund webhook ছাড়া `REFUNDED` mark করা যাবে না। Duplicate request/refund webhook idempotent হতে হবে; actor, reason ও transition `AuditLog`-এ থাকবে।
 
@@ -669,9 +669,7 @@ Admin role middleware শুধুই role gate; service-level ownership এব�
 
 ```json
 {
-  "items": [
-    { "ticketTypeId": "ticket-type-id", "quantity": 2 }
-  ]
+  "items": [{ "ticketTypeId": "ticket-type-id", "quantity": 2 }]
 }
 ```
 
@@ -807,14 +805,14 @@ Webhook rules:
 
 ### 13.5 Minimum webhook events
 
-| Stripe event | Server action |
-|---|---|
-| `checkout.session.completed` | Session `payment_status=paid` হলে amount/currency/booking/session match verify; payment `SUCCEEDED`; booking `CONFIRMED`; reserved → sold inventory; issued tickets তৈরি। |
-| `checkout.session.async_payment_succeeded` | Delayed payment accepted হলে একই verified fulfillment path। |
-| `checkout.session.async_payment_failed` | Pending payment failed; booking state ও hold policy update; inventory release only when safe। |
-| `checkout.session.expired` | Pending booking compare-and-set করে expire; reserved inventory release। |
-| `payment_intent.payment_failed` | Payment attempt failed info sync; booking retry/expiry policy অনুসরণ। |
-| `charge.refunded` | Refund status reconcile; booking/ticket cancellation policy sync। |
+| Stripe event                               | Server action                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`               | Session `payment_status=paid` হলে amount/currency/booking/session match verify; payment `SUCCEEDED`; booking `CONFIRMED`; reserved → sold inventory; issued tickets তৈরি। |
+| `checkout.session.async_payment_succeeded` | Delayed payment accepted হলে একই verified fulfillment path।                                                                                                               |
+| `checkout.session.async_payment_failed`    | Pending payment failed; booking state ও hold policy update; inventory release only when safe।                                                                             |
+| `checkout.session.expired`                 | Pending booking compare-and-set করে expire; reserved inventory release।                                                                                                   |
+| `payment_intent.payment_failed`            | Payment attempt failed info sync; booking retry/expiry policy অনুসরণ।                                                                                                      |
+| `charge.refunded`                          | Refund status reconcile; booking/ticket cancellation policy sync।                                                                                                         |
 
 Card-only test checkout দিয়ে initial demo scope ছোট রাখা যেতে পারে; তবুও webhook handler-এ event type explicit allowlist থাকতে হবে। Unknown event ignore করে `2xx` দিতে হবে; unsupported event-এর জন্য booking state mutate করা যাবে না।
 
@@ -971,22 +969,21 @@ Error shape:
 
 Status convention:
 
-| HTTP | ব্যবহার |
-|---|---|
-| `200` | Successful read/update/action। |
-| `201` | Record created। |
-| `400` | Invalid body/params/query। |
-| `401` | Missing/invalid/expired auth। |
-| `403` | Authenticated but unauthorized role/action। |
-| `404` | Resource not found বা ownership policy অনুযায়ী non-disclosing not found। |
-| `409` | Duplicate, sold out, invalid state transition, idempotency conflict। |
+| HTTP  | ব্যবহার                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------- |
+| `200` | Successful read/update/action।                                                                             |
+| `201` | Record created।                                                                                            |
+| `400` | Invalid body/params/query।                                                                                 |
+| `401` | Missing/invalid/expired auth।                                                                              |
+| `403` | Authenticated but unauthorized role/action।                                                                |
+| `404` | Resource not found বা ownership policy অনুযায়ী non-disclosing not found।                                    |
+| `409` | Duplicate, sold out, invalid state transition, idempotency conflict।                                       |
 | `422` | Valid shape but business rule failed (project convention অনুযায়ী 400/409-ও হতে পারে; consistent রাখতে হবে)। |
-| `429` | Rate limit। |
-| `500` | Unexpected server error; client-কে stack trace নয়। |
-| `503` | Required downstream dependency unavailable, যেখানে উপযুক্ত। |
+| `429` | Rate limit।                                                                                                |
+| `500` | Unexpected server error; client-কে stack trace নয়।                                                         |
+| `503` | Required downstream dependency unavailable, যেখানে উপযুক্ত।                                                  |
 
 Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error explicit map করতে হবে। Secret, SQL query, Stripe key, token বা raw internal error client-এ expose করা যাবে না।
-
 
 HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; unauthenticated বা blocked `401`; forbidden `403`; missing/non-disclosed resource `404`; inventory/state/idempotency conflict `409`; syntactically valid request কিন্তু domain rule violation `422`; rate limit `429`; unexpected failure `500`। Client এই codes অনুযায়ী form/action state দেখাবে; `409` বা `422`-এ blind retry করবে না।
 ---
@@ -1021,6 +1018,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 0 — Requirement Lock & Backend Design
 
 **কাজ:**
+
 - Role matrix, allowed actions, event/booking/payment state machine final।
 - Currency ও pricing representation (minor unit) final।
 - Ticket quantity cap, booking hold duration, cancellation/refund policy নির্ধারণ।
@@ -1035,6 +1033,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 1 — Project Bootstrap & Configuration
 
 **কাজ:**
+
 - Server project initialize; TypeScript strict config।
 - Express 5 bootstrap, `app.ts`, `server.ts` separation।
 - `package.json` scripts, path alias/import strategy।
@@ -1048,6 +1047,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 2 — PostgreSQL + Prisma Setup
 
 **কাজ:**
+
 - Local PostgreSQL database create।
 - Prisma datasource/generator configure; singleton `src/database/prisma.ts`।
 - Initial schema: User, OAuthAccount, RefreshToken, Event, TicketType, Booking, BookingItem, Payment, IssuedTicket, StripeWebhookEvent, AuditLog।
@@ -1061,6 +1061,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 3 — Core Middleware & Error Infrastructure
 
 **কাজ:**
+
 - `authenticate.middleware.ts` — JWT verification + DB user/status lookup।
 - `authorize.middleware.ts` — typed role allowlist।
 - `validate.middleware.ts` — body/params/query Zod parsing।
@@ -1073,6 +1074,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 4 — Authentication: Email & Password + JWT
 
 **কাজ:**
+
 - Auth repository/service/controller/routes/validation/interface।
 - Register; role hardcoded `ATTENDEE`; bcrypt hash।
 - Login; generic credential errors; access JWT।
@@ -1086,6 +1088,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 5 — Google Login + Account Linking
 
 **কাজ:**
+
 - Google ID token validation service।
 - `OAuthAccount` upsert/link rules।
 - Verified email requirement।
@@ -1098,6 +1101,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 6 — User Profile & Admin User Management
 
 **কাজ:**
+
 - `GET/PATCH /users/me` অথবা `/auth/me` profile contract।
 - Admin users list, query/filter/sort/pagination।
 - Admin role update এবং block/unblock।
@@ -1110,6 +1114,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 7 — Event Management CRUD
 
 **কাজ:**
+
 - Event repository/service/controller/routes/validation/interface।
 - Create/update DTO-তে required/optional `category` contract এবং shared Zod validation।
 - Organizer-owned event create/list/detail/update/delete।
@@ -1124,6 +1129,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 8 — Ticket Type CRUD & Inventory Rules
 
 **কাজ:**
+
 - TicketType module-এর repository/service/controller/routes/validation।
 - Create/update/list/deactivate/delete policy; public listing-এ শুধু published event-এর active ও sales-window-valid tier।
 - Organizer নিজের event-এর সব tier (inactive-সহ) দেখতে পারবে।
@@ -1140,6 +1146,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 9 — Public Event Search / Filter / Sort / Pagination
 
 **কাজ:**
+
 - `GET /events` server-side search।
 - City/category/date filters; available/sales-active filter optional।
 - `GET /events` category filter, Event Prisma field, create/update schema, response type ও `(status, category, startsAt)` index একই canonical category value contract ব্যবহার করবে।
@@ -1152,6 +1159,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 10 — Booking Core & Inventory Reservation
 
 **কাজ:**
+
 - Booking repository/service/controller/routes/validation/interface/policy।
 - Buyer-owned booking creation ও history/detail।
 - Server-side price calculation and snapshots।
@@ -1166,6 +1174,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 11 — Stripe Test Checkout Session Creation
 
 **কাজ:**
+
 - Stripe SDK client configuration।
 - Stripe gateway abstraction।
 - Booking-এর DB snapshot থেকে Checkout Session create।
@@ -1181,6 +1190,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 12 — Stripe Webhook Verification & Payment Confirmation
 
 **কাজ:**
+
 - Raw-body webhook route parser order fix।
 - Signature verify এবং mode check।
 - Event type allowlist ও event-id idempotency।
@@ -1196,6 +1206,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 13 — Booking History, Tickets & Organizer Check-in
 
 **কাজ:**
+
 - Attendee history এবং payment status API।
 - Issued ticket list/details।
 - QR generation ও secure ticket code।
@@ -1208,6 +1219,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 14 — Role-wise Dashboards & Admin Payments
 
 **কাজ:**
+
 - `/dashboard/me` role-aware service।
 - Attendee booking metrics।
 - Organizer own-event counts/sales/revenue।
@@ -1222,6 +1234,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 15 — Background Job, Notifications & Audit Completion
 
 **কাজ:**
+
 - Pending hold expiry cleanup worker।
 - Stripe Session reconciliation/late webhook safety।
 - Email receipt/booking confirmation (Resend বা Nodemailer, এক provider)।
@@ -1253,6 +1266,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 16 — Automated Tests, Security Review & Load/Race Tests
 
 **Unit tests:**
+
 - Password/JWT/token helper।
 - Role policy এবং state transition।
 - Amount calculation ও currency consistency।
@@ -1260,6 +1274,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 - Inventory release/confirm idempotency।
 
 **Integration/API tests:**
+
 - Auth register/login/Google verification mock/refresh/logout।
 - Organizer Event/TicketType CRUD।
 - Public search/filter/sort/pagination।
@@ -1268,12 +1283,14 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 - Stripe webhook valid/invalid signature, duplicate event, success/failure/expired event।
 
 **Concurrency tests:**
+
 - Available 1 ticket, multiple parallel checkout request → successful reservation সর্বোচ্চ 1।
 - Available N tickets, concurrent requested quantity sum inventory-এর বেশি → accepted quantity কখনো N ছাড়াবে না।
 - একই webhook বহুবার → single payment transition এবং single set tickets।
 - একই hold expiry job একাধিক worker/run → inventory একবারই release।
 
 **Security test:**
+
 - Attendee `ADMIN` role পাঠালে ignore/reject।
 - Organizer A Organizer B-এর event update/delete করতে পারে না।
 - Attendee A Attendee B-এর booking/ticket read/cancel করতে পারে না।
@@ -1288,6 +1305,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 17 — Production Deployment & Operations
 
 **কাজ:**
+
 - PostgreSQL hosted instance create; connection pooling/migration direct URL strategy provider অনুযায়ী configure।
 - Server deploy (Render/Railway/Fly.io/other compatible Node host)।
 - Production env vars configure।
@@ -1304,6 +1322,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 ### Phase 18 — README, Demo Data & Submission Preparation
 
 **README-তে বাধ্যতামূলক:**
+
 - Problem statement ও project overview।
 - Roles এবং role-wise permissions।
 - Features ও booking/payment workflow।
@@ -1385,6 +1404,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 ## 23. Final Hiring Requirement Acceptance Checklist
 
 ### Roles & Dashboard
+
 - [ ] তিনটি role এবং পৃথক permission implemented।
 - [ ] Login-এর পরে frontend role অনুযায়ী dashboard route; backend `/dashboard/me` scoped real DB stats দেয়।
 - [ ] Admin সব users দেখতে পারে।
@@ -1392,6 +1412,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 - [ ] Admin user block/unblock করতে পারে; blocked user private API access করতে পারে না।
 
 ### Authentication & JWT
+
 - [ ] Email/password register/login।
 - [ ] Google login; token server-side verified।
 - [ ] Server login-এ access JWT issue করে।
@@ -1402,6 +1423,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 - [ ] README-তে access/refresh token storage rationale লেখা।
 
 ### CRUD & Data Access
+
 - [ ] Event full CRUD/publish/cancel policy।
 - [ ] TicketType full CRUD/deactivate policy।
 - [ ] Owner-only edit/delete service/repository layer-এ enforce।
@@ -1409,6 +1431,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 - [ ] Client এবং server validation (client integration + Zod server)।
 
 ### Booking & Stripe
+
 - [ ] Browse/list/detail flow।
 - [ ] Booking creation/temporary inventory hold।
 - [ ] Stripe Checkout Test Mode।
@@ -1421,6 +1444,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 - [ ] Admin সব payment দেখতে পারে।
 
 ### Quality & Delivery
+
 - [ ] Mobile/tablet/desktop UI states — frontend requirement; API empty/error/loading-friendly contract supports it।
 - [ ] Live client এবং live server।
 - [ ] Private route reload/refresh flow client-server together verified।
@@ -1493,7 +1517,6 @@ Implementation-এর সময় official documentation-এর current version �
 
 **Definition of Done:** Feature শুধু happy path-এ কাজ করলেই complete নয়। Validation, authorization, ownership, database constraints, duplicate requests, provider failure, concurrency, empty/error state, logging, tests ও README coverage যাচাই না করা পর্যন্ত phase complete ঘোষণা করা যাবে না।
 
-
 ---
 
 ## Phase 9 Implementation Notes — Public Event Discovery
@@ -1511,7 +1534,6 @@ Implementation-এর সময় official documentation-এর current version �
 - Added reusable `src/utils/pagination.util.ts`; Event and User modules now share offset and metadata calculations. No new runtime/development dependency or schema migration is required; existing event indexes are reused.
 
 **Local verification remains mandatory:** run typecheck, lint, full tests and build against the checked-out branch before declaring Phase 9 complete.
-
 
 ---
 
@@ -1549,7 +1571,6 @@ Implementation-এর সময় official documentation-এর current version �
 
 **Local verification required before accepting Phase 11:** run npm ci, npm run prisma:generate, npm run prisma:migrate:dev, npm run typecheck, npm run lint, npm run test, and npm run build. Then use Stripe Test Mode and Stripe CLI to verify a real Checkout URL and repeat the same Idempotency-Key request. Do not treat a browser success redirect as payment confirmation.
 
-
 ---
 
 ## Phase 12 Implementation Notes — Signed Stripe Webhook & Ticket Fulfillment
@@ -1568,7 +1589,6 @@ Implementation-এর সময় official documentation-এর current version �
 - No new database migration was added because the existing Prisma schema already defines `StripeWebhookEvent`, `WebhookProcessingStatus`, `IssuedTicket`, `PAYMENT_REVIEW` and the required payment/booking fields. Confirm the corresponding migration is present and applied in the target database before testing.
 
 **Local verification required before accepting Phase 12:** run `npm ci`, `npm run prisma:generate`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build`. Start the server with a Stripe Test Mode key and the webhook signing secret supplied by `stripe listen --forward-to localhost:<PORT>/api/v1/webhooks/stripe`. Verify successful payment, failed/expired session, invalid signature, duplicate delivery, late payment after inventory release, exact issued-ticket count and inventory counters. Do not mark Phase 12 complete until PostgreSQL-backed integration tests and Stripe CLI test-mode checks pass.
-
 
 ---
 
