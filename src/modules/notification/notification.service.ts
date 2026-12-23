@@ -107,6 +107,7 @@ export class NotificationService {
         const email = renderNotification(notification);
         await resendEmailProvider.send({
           to: notification.recipientEmail,
+          idempotencyKey: notification.dedupeKey,
           ...email,
         });
         const marked = await notificationRepository.markSent(
