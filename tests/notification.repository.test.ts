@@ -93,10 +93,31 @@ describe('NotificationRepository', () => {
       data: {
         status: 'PROCESSING',
         lockedAt: now,
+        lastAttemptAt: now,
         attempts: { increment: 1 },
       },
     });
     expect(result).toEqual([row]);
+  });
+
+  it('moves retries beyond the provider idempotency window to DEAD instead of risking duplicate mail', async () => {
+    await notificationRepository.claimDue(
+      now,
+      new Date(now.getTime() - 5 * 60_000),
+      10,
+    );
+
+    expect(prismaMocks.updateMany).toHaveBeenCalledWith({
+      where: {
+        status: { in: ['PENDING', 'PROCESSING'] },
+        lastAttemptAt: { lte: new Date(now.getTime() - 23 * 60 * 60_000) },
+      },
+      data: {
+        status: 'DEAD',
+        lockedAt: null,
+        lastError: 'Provider idempotency window elapsed; manual review required',
+      },
+    });
   });
 
   it('marks a repeatedly failing notification DEAD after the bounded retry budget', async () => {
