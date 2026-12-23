@@ -43,7 +43,7 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
   JOB_POLL_INTERVAL_MS: z.coerce.number().int().min(5_000).max(300_000).default(15_000),
   JOB_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
-  JOB_STALE_LOCK_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
+  JOB_STALE_LOCK_MINUTES: z.coerce.number().int().min(5).max(60).default(5),
 
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   TRUST_PROXY: z
