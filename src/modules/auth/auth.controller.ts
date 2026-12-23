@@ -3,7 +3,23 @@ import { env } from '../../configs/env.js';
 import { refreshCookieOptions, clearRefreshCookieOptions } from '../../configs/cookie.js';
 import { sendResponse } from '../../utils/sendResponse.js';
 import { authService } from './auth.service.js';
-import type { RegisterBody, LoginBody } from './auth.validation.js';
+import type { RegisterBody, LoginBody, GoogleLoginBody } from './auth.validation.js';
+import type { AuthSessionResult } from './auth.interface.js';
+
+function sendAuthSession(res: Response, result: AuthSessionResult, message: string): void {
+  res.cookie(env.COOKIE_NAME, result.refreshTokenRaw, {
+    ...refreshCookieOptions,
+    maxAge: result.refreshCookieMaxAgeMs,
+  });
+
+  sendResponse({
+    res,
+    message,
+    data: {
+      accessToken: result.accessToken,
+    },
+  });
+}
 
 export class AuthController {
   register = async (req: Request, res: Response): Promise<void> => {
@@ -22,32 +38,22 @@ export class AuthController {
     const body = req.body as LoginBody;
     const result = await authService.login(body);
 
-    res.cookie(env.COOKIE_NAME, result.refreshTokenRaw, {
-      ...refreshCookieOptions,
-      maxAge: result.refreshCookieMaxAgeMs,
-    });
+    sendAuthSession(res, result, 'Login successful');
+  };
 
-    sendResponse({
-      res,
-      message: 'Login successful',
-      data: { accessToken: result.accessToken },
-    });
+  googleLogin = async (req: Request, res: Response): Promise<void> => {
+    const body = req.body as GoogleLoginBody;
+
+    const result = await authService.googleLogin(body);
+
+    sendAuthSession(res, result, 'Google login successful');
   };
 
   refresh = async (req: Request, res: Response): Promise<void> => {
     const raw = req.cookies?.[env.COOKIE_NAME] as string | undefined;
     const result = await authService.refresh(raw);
 
-    res.cookie(env.COOKIE_NAME, result.refreshTokenRaw, {
-      ...refreshCookieOptions,
-      maxAge: result.refreshCookieMaxAgeMs,
-    });
-
-    sendResponse({
-      res,
-      message: 'Token refreshed',
-      data: { accessToken: result.accessToken },
-    });
+    sendAuthSession(res, result, 'Token refreshed');
   };
 
   logout = async (req: Request, res: Response): Promise<void> => {
