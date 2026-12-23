@@ -199,6 +199,13 @@ export class StripeWebhookRepository {
       },
     });
 
+    if (
+      (event.type === 'checkout.session.expired' && session.status !== 'expired') ||
+      (event.type !== 'checkout.session.expired' && session.status !== 'complete')
+    ) {
+      return 'PAYLOAD_MISMATCH';
+    }
+
     if (event.type === 'checkout.session.expired') {
       return this.expirePendingBooking(tx, payment, 'Stripe Checkout Session expired');
     }
@@ -229,6 +236,10 @@ export class StripeWebhookRepository {
     now: Date,
   ): Promise<WebhookOutcome> {
     const booking = payment.booking;
+
+    if (payment.status === 'REFUNDED' || booking.status === 'REFUNDED') {
+      return 'PAYMENT_REVIEW';
+    }
 
     if (booking.status === 'PENDING_PAYMENT' && booking.holdExpiresAt && booking.holdExpiresAt > now) {
       if (booking.items.length === 0) {
@@ -513,7 +524,7 @@ export class StripeWebhookRepository {
       });
       await tx.issuedTicket.updateMany({
         where: {
-          bookingItem: { bookingId: payment.booking.id },
+          bookingItem: { is: { bookingId: payment.booking.id } },
           status: 'ACTIVE',
         },
         data: { status: 'CANCELLED' },
