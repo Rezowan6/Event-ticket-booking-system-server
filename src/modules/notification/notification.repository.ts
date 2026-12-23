@@ -26,13 +26,36 @@ export class NotificationRepository {
     staleBefore: Date,
     batchSize: number,
   ): Promise<ClaimedNotification[]> {
+    const providerIdempotencyCutoff = new Date(now.getTime() - 23 * 60 * 60_000);
+    await prisma.notificationOutbox.updateMany({
+      where: {
+        status: { in: ['PENDING', 'PROCESSING'] },
+        lastAttemptAt: { lte: providerIdempotencyCutoff },
+      },
+      data: {
+        status: 'DEAD',
+        lockedAt: null,
+        lastError: 'Provider idempotency window elapsed; manual review required',
+      },
+    });
+
     const candidates = await prisma.notificationOutbox.findMany({
       where: {
-        OR: [
-          { status: 'PENDING', availableAt: { lte: now } },
+        AND: [
           {
-            status: 'PROCESSING',
-            OR: [{ lockedAt: null }, { lockedAt: { lte: staleBefore } }],
+            OR: [
+              { status: 'PENDING', availableAt: { lte: now } },
+              {
+                status: 'PROCESSING',
+                OR: [{ lockedAt: null }, { lockedAt: { lte: staleBefore } }],
+              },
+            ],
+          },
+          {
+            OR: [
+              { lastAttemptAt: null },
+              { lastAttemptAt: { gt: providerIdempotencyCutoff } },
+            ],
           },
         ],
       },
@@ -65,6 +88,7 @@ export class NotificationRepository {
         data: {
           status: 'PROCESSING',
           lockedAt: now,
+          lastAttemptAt: now,
           attempts: { increment: 1 },
         },
       });
