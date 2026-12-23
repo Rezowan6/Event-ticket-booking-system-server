@@ -77,7 +77,10 @@ export const publicEventListQuerySchema = z
     category: categorySchema.optional(),
     from: optionalDateTimeSchema,
     to: optionalDateTimeSchema,
-    availableOnly: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+    availableOnly: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     sortBy: z.enum(['startsAt', 'createdAt', 'title']).default('startsAt'),
     sortOrder: z.enum(['asc', 'desc']).default('asc'),
     page: z.coerce.number().int().min(1).max(10_000).default(1),

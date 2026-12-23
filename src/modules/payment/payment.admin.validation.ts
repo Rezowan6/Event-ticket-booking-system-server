@@ -6,7 +6,12 @@ export const adminPaymentListQuerySchema = z
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(10),
     status: z.nativeEnum(PaymentStatus).optional(),
-    currency: z.string().trim().toLowerCase().regex(/^[a-z]{3}$/).optional(),
+    currency: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z]{3}$/)
+      .optional(),
     search: z.string().trim().min(1).max(120).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
@@ -17,9 +22,7 @@ export const adminPaymentListQuerySchema = z
     path: ['from'],
   });
 
-export const adminBookingIdParamsSchema = z
-  .object({ bookingId: z.string().uuid() })
-  .strict();
+export const adminBookingIdParamsSchema = z.object({ bookingId: z.string().uuid() }).strict();
 
 export const adminRefundBodySchema = z
   .object({

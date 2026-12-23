@@ -28,23 +28,13 @@ export class PaymentAdminService {
     };
   }
 
-  async requestFullRefund(
-    bookingId: string,
-    actorId: string,
-    reason: string,
-    ipAddress?: string,
-  ) {
+  async requestFullRefund(bookingId: string, actorId: string, reason: string, ipAddress?: string) {
     // Validate Stripe configuration before moving any database state to REFUND_PENDING.
     getStripeClient();
 
     let claim: Awaited<ReturnType<typeof paymentAdminRepository.claimFullRefund>>;
     try {
-      claim = await paymentAdminRepository.claimFullRefund(
-        bookingId,
-        actorId,
-        reason,
-        ipAddress,
-      );
+      claim = await paymentAdminRepository.claimFullRefund(bookingId, actorId, reason, ipAddress);
     } catch (error) {
       if (isPrismaError(error, 'P2034')) {
         throw ApiError.serviceUnavailable(

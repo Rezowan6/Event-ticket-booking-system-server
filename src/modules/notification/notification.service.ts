@@ -91,9 +91,7 @@ export class NotificationService {
       return { claimed: 0, sent: 0, failed: 0, skipped: true };
     }
 
-    const staleBefore = new Date(
-      now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000,
-    );
+    const staleBefore = new Date(now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000);
     const notifications = await notificationRepository.claimDue(
       now,
       staleBefore,
@@ -113,11 +111,7 @@ export class NotificationService {
           idempotencyKey: notification.dedupeKey,
           ...email,
         });
-        const marked = await notificationRepository.markSent(
-          notification.id,
-          lockedAt,
-          new Date(),
-        );
+        const marked = await notificationRepository.markSent(notification.id, lockedAt, new Date());
         if (marked) sent += 1;
       } catch (error) {
         failed += 1;

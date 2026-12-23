@@ -11,9 +11,7 @@ const MAX_STRIPE_RECONCILIATION_BATCH_SIZE = 2;
 
 export class StripeReconciliationService {
   async reconcileDuePayments(now = new Date(), batchSize = env.JOB_BATCH_SIZE) {
-    const staleBefore = new Date(
-      now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000,
-    );
+    const staleBefore = new Date(now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000);
     const candidates = await paymentRepository.listStripeReconciliationCandidates(
       now,
       staleBefore,
@@ -32,10 +30,7 @@ export class StripeReconciliationService {
           );
 
           if (now >= idempotencyRetryCutoff) {
-            if (
-              !candidate.booking.holdExpiresAt ||
-              candidate.booking.holdExpiresAt <= now
-            ) {
+            if (!candidate.booking.holdExpiresAt || candidate.booking.holdExpiresAt <= now) {
               const flagged = await stripeWebhookRepository.flagAmbiguousCheckoutForReview(
                 candidate.id,
                 now,

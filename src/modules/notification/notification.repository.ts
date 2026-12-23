@@ -23,11 +23,7 @@ export async function enqueueNotification(
 }
 
 export class NotificationRepository {
-  async claimDue(
-    now: Date,
-    staleBefore: Date,
-    batchSize: number,
-  ): Promise<ClaimedNotification[]> {
+  async claimDue(now: Date, staleBefore: Date, batchSize: number): Promise<ClaimedNotification[]> {
     const providerIdempotencyCutoff = new Date(now.getTime() - IDEMPOTENCY_RETRY_WINDOW_MS);
     await prisma.notificationOutbox.updateMany({
       where: {
@@ -54,10 +50,7 @@ export class NotificationRepository {
             ],
           },
           {
-            OR: [
-              { lastAttemptAt: null },
-              { lastAttemptAt: { gt: providerIdempotencyCutoff } },
-            ],
+            OR: [{ lastAttemptAt: null }, { lastAttemptAt: { gt: providerIdempotencyCutoff } }],
           },
         ],
       },

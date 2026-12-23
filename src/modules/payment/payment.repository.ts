@@ -242,11 +242,7 @@ export class PaymentRepository {
     }
   }
 
-  async listStripeReconciliationCandidates(
-    now: Date,
-    staleBefore: Date,
-    batchSize: number,
-  ) {
+  async listStripeReconciliationCandidates(now: Date, staleBefore: Date, batchSize: number) {
     return prisma.payment.findMany({
       where: {
         status: 'PENDING',
@@ -289,11 +285,7 @@ export class PaymentRepository {
     });
   }
 
-  async markStripeReconciled(
-    paymentId: string,
-    now: Date,
-    nextAt: Date,
-  ): Promise<void> {
+  async markStripeReconciled(paymentId: string, now: Date, nextAt: Date): Promise<void> {
     await prisma.payment.updateMany({
       where: { id: paymentId, status: 'PENDING' },
       data: {
@@ -304,10 +296,7 @@ export class PaymentRepository {
     });
   }
 
-  async markStripeReconciliationFailed(
-    paymentId: string,
-    nextAt: Date,
-  ): Promise<void> {
+  async markStripeReconciliationFailed(paymentId: string, nextAt: Date): Promise<void> {
     await prisma.payment.updateMany({
       where: { id: paymentId, status: 'PENDING' },
       data: {
@@ -325,10 +314,7 @@ export class PaymentRepository {
             id: input.paymentId,
             bookingId: input.bookingId,
             status: 'PENDING',
-            OR: [
-              { stripeCheckoutSessionId: null },
-              { stripeCheckoutSessionId: input.sessionId },
-            ],
+            OR: [{ stripeCheckoutSessionId: null }, { stripeCheckoutSessionId: input.sessionId }],
           },
           data: {
             stripeCheckoutSessionId: input.sessionId,

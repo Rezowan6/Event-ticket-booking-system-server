@@ -104,11 +104,7 @@ export class StripeWebhookRepository {
               );
               break;
             case 'charge.refunded':
-              outcome = await this.processChargeRefund(
-                tx,
-                event.data.object as Stripe.Charge,
-                now,
-              );
+              outcome = await this.processChargeRefund(tx, event.data.object as Stripe.Charge, now);
               break;
             default:
               outcome = 'IGNORED';
@@ -176,10 +172,7 @@ export class StripeWebhookRepository {
     return this.processEvent(event, now);
   }
 
-  async flagAmbiguousCheckoutForReview(
-    paymentId: string,
-    now = new Date(),
-  ): Promise<boolean> {
+  async flagAmbiguousCheckoutForReview(paymentId: string, now = new Date()): Promise<boolean> {
     return prisma.$transaction(
       async (tx) => {
         const payment = await tx.payment.findUnique({
@@ -361,9 +354,7 @@ export class StripeWebhookRepository {
     return this.confirmOrReviewPayment(tx, payment, now);
   }
 
-  private getPaymentIntentId(
-    paymentIntent: string | Stripe.PaymentIntent | null,
-  ): string | null {
+  private getPaymentIntentId(paymentIntent: string | Stripe.PaymentIntent | null): string | null {
     if (!paymentIntent) return null;
     return typeof paymentIntent === 'string' ? paymentIntent : paymentIntent.id;
   }
@@ -591,7 +582,8 @@ export class StripeWebhookRepository {
       where: { id: booking.id, status: 'PENDING_PAYMENT' },
       data: { status: nextBookingStatus },
     });
-    if (updated.count !== 1) throw new Error('Booking state changed during failed payment processing');
+    if (updated.count !== 1)
+      throw new Error('Booking state changed during failed payment processing');
 
     const failedPayment = await tx.payment.updateMany({
       where: { id: payment.id, status: 'PENDING' },
@@ -662,7 +654,8 @@ export class StripeWebhookRepository {
     await tx.payment.update({
       where: { id: payment.id },
       data: {
-        failureReason: intent.last_payment_error?.message?.slice(0, 2_000) ??
+        failureReason:
+          intent.last_payment_error?.message?.slice(0, 2_000) ??
           'Stripe PaymentIntent reported a failed payment',
       },
     });
@@ -718,9 +711,7 @@ export class StripeWebhookRepository {
       await this.releaseReservedInventory(tx, payment.booking.items);
     }
 
-    if (
-      payment.booking.status !== 'REFUNDED'
-    ) {
+    if (payment.booking.status !== 'REFUNDED') {
       await tx.booking.update({
         where: { id: payment.booking.id },
         data: {
