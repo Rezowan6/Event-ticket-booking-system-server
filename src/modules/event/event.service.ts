@@ -1,6 +1,6 @@
-import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../utils/ApiError.js';
+import { isPrismaError } from '../../utils/prisma.util.js';
 import { eventRepository } from './event.repository.js';
 import type {
   CreateEventInput,
@@ -22,10 +22,7 @@ function createSlug(title: string): string {
 
 function isValidTimezone(timezone: string): boolean {
   try {
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-    }).format();
-
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format();
     return true;
   } catch {
     return false;
@@ -36,21 +33,12 @@ function validateEventDates(startsAt: Date, endsAt: Date): void {
   if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
     throw ApiError.validation('Invalid event date');
   }
-
   if (startsAt <= new Date()) {
     throw ApiError.domain('Event start time must be in the future');
   }
-
   if (endsAt <= startsAt) {
     throw ApiError.domain('Event end time must be after start time');
   }
-}
-
-function isPrismaError(
-  error: unknown,
-  code: string,
-): error is Prisma.PrismaClientKnownRequestError {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
 export class EventService {
@@ -63,7 +51,6 @@ export class EventService {
   ) {
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
-
     validateEventDates(startsAt, endsAt);
 
     if (!isValidTimezone(input.timezone)) {
@@ -82,28 +69,19 @@ export class EventService {
       if (isPrismaError(error, 'P2002')) {
         throw ApiError.conflict('Event slug already exists');
       }
-
       throw error;
     }
   }
 
   async getPublicEvent(eventId: string) {
     const event = await eventRepository.findPublicById(eventId);
-
-    if (!event) {
-      throw ApiError.notFound('Published event not found');
-    }
-
+    if (!event) throw ApiError.notFound('Published event not found');
     return event;
   }
 
   async getOrganizerEvent(eventId: string, organizerId: string) {
     const event = await eventRepository.findOrganizerById(eventId, organizerId);
-
-    if (!event) {
-      throw ApiError.notFound('Event not found');
-    }
-
+    if (!event) throw ApiError.notFound('Event not found');
     return event;
   }
 
@@ -120,59 +98,39 @@ export class EventService {
     },
   ) {
     const existing = await eventRepository.findOrganizerById(eventId, organizerId);
-
-    if (!existing) {
-      throw ApiError.notFound('Event not found');
-    }
-
+    if (!existing) throw ApiError.notFound('Event not found');
     if (existing.status === 'CANCELLED' || existing.status === 'COMPLETED') {
       throw ApiError.conflict(`A ${existing.status.toLowerCase()} event cannot be updated`);
     }
 
     const startsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
-
     const endsAt = input.endsAt ? new Date(input.endsAt) : existing.endsAt;
-
     validateEventDates(startsAt, endsAt);
 
     const timezone = input.timezone ?? existing.timezone;
+    if (!isValidTimezone(timezone)) throw ApiError.validation('Invalid IANA timezone');
 
-    if (!isValidTimezone(timezone)) {
-      throw ApiError.validation('Invalid IANA timezone');
-    }
-
-    const updateData = {
+    const updateData: UpdateEventInput = {
       ...input,
       ...(input.startsAt ? { startsAt } : {}),
       ...(input.endsAt ? { endsAt } : {}),
-    } as UpdateEventInput;
+    };
 
     try {
       return await eventRepository.update(eventId, organizerId, updateData);
     } catch (error) {
-      if (isPrismaError(error, 'P2025')) {
-        throw ApiError.notFound('Event not found');
-      }
-
-      if (isPrismaError(error, 'P2002')) {
-        throw ApiError.conflict('Event slug already exists');
-      }
-
+      if (isPrismaError(error, 'P2025')) throw ApiError.notFound('Event not found');
+      if (isPrismaError(error, 'P2002')) throw ApiError.conflict('Event slug already exists');
       throw error;
     }
   }
 
   async publishEvent(eventId: string, organizerId: string) {
     const result = await eventRepository.publish(eventId, organizerId);
-
-    if (result.kind === 'NOT_FOUND') {
-      throw ApiError.notFound('Event not found');
-    }
-
+    if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Event not found');
     if (result.kind === 'INVALID_STATE') {
       throw ApiError.conflict('Only a future draft event can be published');
     }
-
     if (
       result.kind === 'HAS_HISTORY' ||
       result.kind === 'HAS_ACTIVE_BOOKINGS' ||
@@ -180,57 +138,37 @@ export class EventService {
     ) {
       throw ApiError.conflict('Unexpected event state while publishing');
     }
-
     return result.event;
   }
 
   async cancelEvent(eventId: string, organizerId: string) {
     const result = await eventRepository.cancel(eventId, organizerId);
-
-    if (result.kind === 'NOT_FOUND') {
-      throw ApiError.notFound('Event not found');
-    }
-
+    if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Event not found');
     if (result.kind === 'INVALID_STATE') {
       throw ApiError.conflict('Completed event cannot be cancelled');
     }
-
     if (result.kind === 'HAS_ACTIVE_BOOKINGS') {
       throw ApiError.conflict('Event has active bookings. Resolve bookings before cancellation');
     }
-
     if (result.kind === 'HAS_HISTORY' || result.kind === 'DELETED') {
       throw ApiError.conflict('Unexpected event state while cancelling');
     }
-
     return result.event;
   }
 
   async deleteEvent(eventId: string, organizerId: string) {
     const result = await eventRepository.deleteDraft(eventId, organizerId);
-
-    if (result.kind === 'NOT_FOUND') {
-      throw ApiError.notFound('Event not found');
-    }
-
+    if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Event not found');
     if (result.kind === 'INVALID_STATE') {
       throw ApiError.conflict('Only draft events can be permanently deleted');
     }
-
     if (result.kind === 'HAS_HISTORY') {
       throw ApiError.conflict('Event has historical bookings or tickets and cannot be deleted');
     }
-
     if (result.kind === 'HAS_ACTIVE_BOOKINGS') {
-      throw ApiError.conflict(
-        'Event has active bookings or issued tickets and cannot be deleted',
-      );
+      throw ApiError.conflict('Event has active bookings or issued tickets and cannot be deleted');
     }
-
-    if (result.kind === 'DELETED') {
-      return { deleted: true, eventId };
-    }
-
+    if (result.kind === 'DELETED') return { deleted: true, eventId };
     throw ApiError.conflict('Unexpected event state while deleting');
   }
 }
