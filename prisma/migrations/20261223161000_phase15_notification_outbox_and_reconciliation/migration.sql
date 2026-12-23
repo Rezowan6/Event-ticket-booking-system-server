@@ -9,6 +9,12 @@ ADD COLUMN "stripe_reconciliation_next_at" TIMESTAMP(3),
 ADD COLUMN "checkout_success_url" TEXT,
 ADD COLUMN "checkout_cancel_url" TEXT;
 
+CREATE INDEX "payments_status_stripe_reconciliation_next_at_idx"
+ON "payments"("status", "stripe_reconciliation_next_at");
+
+CREATE INDEX "payments_status_checkout_creation_started_at_idx"
+ON "payments"("status", "checkout_creation_started_at");
+
 CREATE TABLE "notification_outbox" (
     "id" UUID NOT NULL,
     "dedupe_key" VARCHAR(191) NOT NULL,
