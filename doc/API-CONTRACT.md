@@ -87,18 +87,27 @@ Event list default is `page=1`, `pageSize=12`, maximum pageSize 50. Sorting is a
 
 Never send price, unitPrice, totalAmount, currency, buyerId, organizerId, bookingStatus, or paymentStatus. Server computes price and reserves inventory from the database.
 
-Checkout success `data`:
+Phase 10 reservation response `data` (before Stripe Checkout is integrated):
 
 ```ts
-interface CreateCheckoutResponse { bookingId: string; bookingCode: string; checkoutUrl: string; }
+interface CreateBookingResponse {
+  bookingId: string;
+  bookingCode: string;
+  status: "PENDING_PAYMENT" | "EXPIRED";
+  holdExpiresAt: string | null;
+  totalAmount: number;
+  currency: string;
+  items: BookingItemSnapshot[];
+  payments: PaymentSummary[];
+}
 ```
 
-Browser response does not need `checkoutSessionId`. `checkoutUrl` must be HTTPS and validated against the configured Stripe Checkout host. Same idempotency key + same payload returns the existing checkout result; different payload with the same key conflicts.
+Phase 10 does not return a fake `checkoutUrl` and does not mark a booking paid. Phase 11 will add a verified Stripe-hosted `checkoutUrl` to the successful response after creating a Checkout Session. The raw Stripe session ID is not exposed to the browser. Same idempotency key + same canonical payload returns the existing booking; different payload with the same key conflicts. The server stores a SHA-256 request fingerprint alongside the unique buyer/key pair.
 
 | Method | Route | Access / contract |
 |---|---|---|
 | GET | `/bookings/me` | Attendee's own paginated bookings |
-| GET | `/bookings/:bookingId` | Buyer/owner Organizer/Admin under scoped access; includes booking and Payment statuses |
+| GET | `/bookings/:bookingId` | Phase 10: owning Attendee only; includes booking and Payment statuses. Additional Organizer/Admin scoped access requires a later phase. |
 | POST | `/bookings/:bookingId/cancel` | Booking owner when policy permits |
 | GET | `/payments/me` | Attendee's own paginated payments |
 | GET | `/tickets/me` | Attendee's own issued tickets |
