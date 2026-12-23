@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { Prisma } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import Stripe from 'stripe';
 import { env } from '../../../../configs/env.js';
 import { prisma } from '../../../../database/prisma.js';
 import { isPrismaError } from '../../../../utils/prisma.util.js';
+import { enqueueNotification } from '../../../notification/notification.repository.js';
 
 type WebhookOutcome =
   | 'PAYMENT_CONFIRMED'
@@ -34,9 +35,25 @@ const paymentInclude = {
         orderBy: [{ ticketTypeId: 'asc' as const }, { id: 'asc' as const }],
         include: {
           ticketType: {
-            select: { eventId: true },
+            select: {
+              eventId: true,
+              event: {
+                select: {
+                  title: true,
+                  startsAt: true,
+                  venue: true,
+                  city: true,
+                },
+              },
+            },
           },
         },
+      },
+    },
+    buyer: {
+      select: {
+        name: true,
+        email: true,
       },
     },
   },
@@ -129,6 +146,33 @@ export class StripeWebhookRepository {
       }
       throw error;
     }
+  }
+
+  async reconcileCheckoutSession(
+    session: Stripe.Checkout.Session,
+    now = new Date(),
+  ): Promise<WebhookResult> {
+    if (session.status !== 'complete' && session.status !== 'expired') {
+      return { duplicate: false, outcome: 'IGNORED' };
+    }
+
+    const type =
+      session.status === 'expired'
+        ? 'checkout.session.expired'
+        : 'checkout.session.completed';
+    const event = {
+      id: `reconcile_${session.id}_${session.status}_${session.payment_status}`,
+      object: 'event',
+      api_version: null,
+      created: Math.floor(now.getTime() / 1000),
+      data: { object: session, previous_attributes: null },
+      livemode: session.livemode,
+      pending_webhooks: 0,
+      request: null,
+      type,
+    } as Stripe.Event;
+
+    return this.processEvent(event, now);
   }
 
   private expectedLiveMode(): boolean {
@@ -329,6 +373,30 @@ export class StripeWebhookRepository {
       if (paid.count !== 1) {
         throw new Error('Payment state changed during successful fulfillment');
       }
+
+      await enqueueNotification(tx, {
+        dedupeKey: `booking-confirmed:${booking.id}`,
+        type: NotificationType.BOOKING_CONFIRMED,
+        recipientEmail: booking.buyer.email,
+        payload: {
+          bookingCode: booking.bookingCode,
+          buyerName: booking.buyer.name,
+          events: [
+            ...new Map(
+              booking.items.map((item) => [
+                item.ticketType.eventId,
+                {
+                  title: item.ticketType.event.title,
+                  startsAt: item.ticketType.event.startsAt.toISOString(),
+                  venue: item.ticketType.event.venue,
+                  city: item.ticketType.event.city,
+                },
+              ]),
+            ).values(),
+          ],
+          ticketCount: tickets.length,
+        },
+      });
 
       await tx.auditLog.create({
         data: {
@@ -597,6 +665,16 @@ export class StripeWebhookRepository {
         data: { status: 'CANCELLED' },
       });
     }
+
+    await enqueueNotification(tx, {
+      dedupeKey: `refund-confirmed:${payment.booking.id}`,
+      type: NotificationType.REFUND_CONFIRMED,
+      recipientEmail: payment.booking.buyer.email,
+      payload: {
+        bookingCode: payment.booking.bookingCode,
+        buyerName: payment.booking.buyer.name,
+      },
+    });
 
     await tx.auditLog.create({
       data: {
