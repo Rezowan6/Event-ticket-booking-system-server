@@ -88,10 +88,10 @@ export class TicketTypeRepository {
         }
 
         const existingCurrency = await tx.ticketType.findFirst({
-          where: { eventId },
-          select: { currency: true },
+          where: { eventId, currency: { not: input.currency } },
+          select: { id: true },
         });
-        if (existingCurrency && existingCurrency.currency !== input.currency) {
+        if (existingCurrency) {
           return { kind: 'CURRENCY_MISMATCH' as const };
         }
 
@@ -158,10 +158,14 @@ export class TicketTypeRepository {
 
         if (input.currency !== undefined) {
           const otherCurrency = await tx.ticketType.findFirst({
-            where: { eventId: current.eventId, id: { not: ticketTypeId } },
-            select: { currency: true },
+            where: {
+              eventId: current.eventId,
+              id: { not: ticketTypeId },
+              currency: { not: input.currency },
+            },
+            select: { id: true },
           });
-          if (otherCurrency && otherCurrency.currency !== input.currency) {
+          if (otherCurrency) {
             return { kind: 'CURRENCY_MISMATCH' as const };
           }
         }
