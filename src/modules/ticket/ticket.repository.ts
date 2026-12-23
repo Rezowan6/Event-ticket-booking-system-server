@@ -39,7 +39,6 @@ const attendeeTicketSelect = {
           currency: true,
           payments: {
             where: { status: 'SUCCEEDED' },
-            where: { status: 'SUCCEEDED' },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: 1,
             select: { status: true },
