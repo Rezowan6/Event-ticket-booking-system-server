@@ -333,7 +333,9 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     expect(getResponse.status).toBe(200);
     expect(patchResponse.status).toBe(200);
     expect(mocks.user.getMyProfile).toHaveBeenCalledWith(attendee.id);
-    expect(mocks.user.updateMyProfile).toHaveBeenCalledWith(attendee.id, { name: 'Updated Attendee' });
+    expect(mocks.user.updateMyProfile).toHaveBeenCalledWith(attendee.id, {
+      name: 'Updated Attendee',
+    });
   });
 
   it('protects Admin event and booking lists with the Admin role', async () => {
@@ -393,9 +395,7 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     const response = await request(`/api/v1/events?search=${encodeURIComponent(search)}`);
 
     expect(response.status).toBe(200);
-    expect(mocks.event.listPublicEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ search }),
-    );
+    expect(mocks.event.listPublicEvents).toHaveBeenCalledWith(expect.objectContaining({ search }));
   });
 
   it('returns the hosted checkout URL without exposing raw Stripe identifiers', async () => {
@@ -444,5 +444,4 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     expect(serialized).not.toContain('stripeCheckoutSessionId');
     expect(serialized).not.toContain('stripePaymentIntentId');
   });
-
 });

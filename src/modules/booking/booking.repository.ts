@@ -88,7 +88,9 @@ function createBookingManagementWhere(
         { bookingCode: { contains: query.search, mode: 'insensitive' } },
         { buyer: { is: { name: { contains: query.search, mode: 'insensitive' } } } },
         { buyer: { is: { email: { contains: query.search, mode: 'insensitive' } } } },
-        { items: { some: { eventTitleSnapshot: { contains: query.search, mode: 'insensitive' } } } },
+        {
+          items: { some: { eventTitleSnapshot: { contains: query.search, mode: 'insensitive' } } },
+        },
       ],
     });
   }

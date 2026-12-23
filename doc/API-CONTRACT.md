@@ -288,63 +288,63 @@ This section is the authoritative server-side clarification for the Admin/Organi
 
 ### 11.1 Admin event listing
 
-| Method | Route | Access |
-| --- | --- | --- |
-| GET | `/admin/events` | Authenticated ADMIN only; paginated event moderation list |
+| Method | Route           | Access                                                    |
+| ------ | --------------- | --------------------------------------------------------- |
+| GET    | `/admin/events` | Authenticated ADMIN only; paginated event moderation list |
 
 Supported query parameters:
 
-| Parameter | Type / values | Default | Behavior |
-| --- | --- | --- | --- |
-| `search` | string, 1–100 chars | omitted | Case-insensitive search over event title, slug, description, venue, city and Organizer name/email. |
-| `status` | `EventStatus` | omitted | Exact event status filter. |
-| `category` | canonical Event category | omitted | Same lowercase category allowlist as event create/update. |
-| `organizerId` | UUID | omitted | Filter by event owner. |
-| `from` | ISO-8601 datetime with offset | omitted | Include events starting at/after this instant. |
-| `to` | ISO-8601 datetime with offset | omitted | Include events starting at/before this instant. |
-| `sortBy` | `createdAt`, `updatedAt`, `startsAt`, `title`, `status` | `createdAt` | Allowlisted primary sort field. |
-| `sortOrder` | `asc` or `desc` | `desc` | Sort direction. |
-| `page` | integer 1–10000 | `1` | Bounded offset pagination. |
-| `pageSize` | integer 1–50 | `10` | Maximum 50 rows. |
+| Parameter     | Type / values                                           | Default     | Behavior                                                                                           |
+| ------------- | ------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `search`      | string, 1–100 chars                                     | omitted     | Case-insensitive search over event title, slug, description, venue, city and Organizer name/email. |
+| `status`      | `EventStatus`                                           | omitted     | Exact event status filter.                                                                         |
+| `category`    | canonical Event category                                | omitted     | Same lowercase category allowlist as event create/update.                                          |
+| `organizerId` | UUID                                                    | omitted     | Filter by event owner.                                                                             |
+| `from`        | ISO-8601 datetime with offset                           | omitted     | Include events starting at/after this instant.                                                     |
+| `to`          | ISO-8601 datetime with offset                           | omitted     | Include events starting at/before this instant.                                                    |
+| `sortBy`      | `createdAt`, `updatedAt`, `startsAt`, `title`, `status` | `createdAt` | Allowlisted primary sort field.                                                                    |
+| `sortOrder`   | `asc` or `desc`                                         | `desc`      | Sort direction.                                                                                    |
+| `page`        | integer 1–10000                                         | `1`         | Bounded offset pagination.                                                                         |
+| `pageSize`    | integer 1–50                                            | `10`        | Maximum 50 rows.                                                                                   |
 
 Unknown query parameters and invalid values return `400 VALIDATION_ERROR`. Sorting always adds `id ASC` as a deterministic tie-breaker. The list and count use the same filters in a PostgreSQL Repeatable Read transaction. Each item returns the event's public/admin management fields, its Organizer `id` and `name`, and `_count.ticketTypes` / `_count.issuedTickets`. Admin access is read-only for this listing; event financial/booking state must be changed only through the dedicated domain workflows.
 
 ### 11.2 Admin booking listing
 
-| Method | Route | Access |
-| --- | --- | --- |
-| GET | `/admin/bookings` | Authenticated ADMIN only; paginated all-booking list |
+| Method | Route             | Access                                               |
+| ------ | ----------------- | ---------------------------------------------------- |
+| GET    | `/admin/bookings` | Authenticated ADMIN only; paginated all-booking list |
 
 Supported query parameters:
 
-| Parameter | Type / values | Default | Behavior |
-| --- | --- | --- | --- |
-| `status` | `BookingStatus` | omitted | Exact booking state. `PAYMENT_REVIEW` is a BookingStatus, not PaymentStatus. |
-| `paymentStatus` | `PaymentStatus` | omitted | Match bookings with at least one related payment in this status. |
-| `currency` | three-letter ISO currency code | omitted | Lowercase exact currency filter. |
-| `search` | string, 1–120 chars | omitted | Case-insensitive search across booking code, buyer name/email and event-title snapshot. |
-| `from` / `to` | ISO-compatible date values | omitted | Inclusive booking-created date range; `from` must not exceed `to`. |
-| `sortBy` | `createdAt`, `updatedAt`, `totalAmount`, `bookingCode` | `createdAt` | Allowlisted primary sort field. |
-| `sortOrder` | `asc` or `desc` | `desc` | Sort direction. |
-| `page` | integer 1–10000 | `1` | Bounded offset pagination. |
-| `pageSize` | integer 1–50 | `10` | Maximum 50 rows. |
+| Parameter       | Type / values                                          | Default     | Behavior                                                                                |
+| --------------- | ------------------------------------------------------ | ----------- | --------------------------------------------------------------------------------------- |
+| `status`        | `BookingStatus`                                        | omitted     | Exact booking state. `PAYMENT_REVIEW` is a BookingStatus, not PaymentStatus.            |
+| `paymentStatus` | `PaymentStatus`                                        | omitted     | Match bookings with at least one related payment in this status.                        |
+| `currency`      | three-letter ISO currency code                         | omitted     | Lowercase exact currency filter.                                                        |
+| `search`        | string, 1–120 chars                                    | omitted     | Case-insensitive search across booking code, buyer name/email and event-title snapshot. |
+| `from` / `to`   | ISO-compatible date values                             | omitted     | Inclusive booking-created date range; `from` must not exceed `to`.                      |
+| `sortBy`        | `createdAt`, `updatedAt`, `totalAmount`, `bookingCode` | `createdAt` | Allowlisted primary sort field.                                                         |
+| `sortOrder`     | `asc` or `desc`                                        | `desc`      | Sort direction.                                                                         |
+| `page`          | integer 1–10000                                        | `1`         | Bounded offset pagination.                                                              |
+| `pageSize`      | integer 1–50                                           | `10`        | Maximum 50 rows.                                                                        |
 
 Unknown query parameters and invalid values return `400 VALIDATION_ERROR`. Sorting adds `id ASC` as a stable tie-breaker. Data and count use the same filter in a PostgreSQL Repeatable Read transaction. Each item returns booking identifiers/code/status/totals/currency/hold and timestamps, safe item/event snapshots, safe payment status/amount/currency/timestamps, and buyer `id`, `name`, `email`. Raw Stripe Checkout Session IDs, Stripe PaymentIntent IDs, hosted Checkout URLs, secrets and provider payloads are not returned.
 
 ### 11.3 Organizer event booking/sales listing
 
-| Method | Route | Access |
-| --- | --- | --- |
-| GET | `/organizer/events/:eventId/bookings` | Authenticated ORGANIZER who owns the event only; paginated |
+| Method | Route                                 | Access                                                     |
+| ------ | ------------------------------------- | ---------------------------------------------------------- |
+| GET    | `/organizer/events/:eventId/bookings` | Authenticated ORGANIZER who owns the event only; paginated |
 
 The query filters, defaults, sort allowlist and response envelope are the same as `GET /admin/bookings`. The repository first verifies `eventId` belongs to the authenticated Organizer and scopes booking results to booking items whose ticket types belong to that event. A foreign or missing event returns non-disclosing `404 NOT_FOUND`; an attendee/Admin cannot call this Organizer endpoint. Results contain safe booking/item/payment snapshots and buyer `id`, `name`, `email`; raw Stripe identifiers and Checkout URLs are excluded. This is a booking/payment-history list; it is not interchangeable with `GET /events/:eventId/tickets`, which lists issued ticket records.
 
 ### 11.4 Authenticated profile endpoints
 
-| Method | Route | Access | Request body |
-| --- | --- | --- | --- |
-| GET | `/users/me` | Authenticated active user | none |
-| PATCH | `/users/me` | Authenticated active user | `{ "name": "Updated name" }` |
+| Method | Route       | Access                    | Request body                 |
+| ------ | ----------- | ------------------------- | ---------------------------- |
+| GET    | `/users/me` | Authenticated active user | none                         |
+| PATCH  | `/users/me` | Authenticated active user | `{ "name": "Updated name" }` |
 
 PATCH accepts only `name`, trimmed to 2–120 characters; unknown fields (including role, email, status and IDs) are rejected. Both endpoints return the safe profile DTO:
 
@@ -379,4 +379,3 @@ interface MyProfileResponse {
 The server's `csrfProtection` middleware is an Origin/Referer same-origin check, not a synchronizer-token implementation. It prefers the request `Origin`; when Origin is absent it falls back to `Referer`. The parsed origin must exactly equal `new URL(FRONTEND_URL).origin`, and embedded URL credentials are rejected. In production, a request with neither header is rejected; development/test allow missing browser-origin metadata. A supplied `X-CSRF-Token` is not validated and must not be described as an active CSRF-token check.
 
 The middleware is registered on `POST /auth/google`, `POST /auth/refresh` and `POST /auth/logout`. Browser calls must use the configured frontend origin. Refresh requests must include credentials (`withCredentials: true` in Axios or `credentials: 'include'` in Fetch) so the HttpOnly refresh cookie is sent. CORS permitting the `X-CSRF-Token` header does not mean the server validates it.
-

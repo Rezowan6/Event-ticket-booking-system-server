@@ -44,7 +44,12 @@ const bookingManagementListQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(50).default(10),
     status: z.nativeEnum(BookingStatus).optional(),
     paymentStatus: z.nativeEnum(PaymentStatus).optional(),
-    currency: z.string().trim().toLowerCase().regex(/^[a-z]{3}$/).optional(),
+    currency: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z]{3}$/)
+      .optional(),
     search: z.string().trim().min(1).max(120).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
