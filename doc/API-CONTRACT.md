@@ -102,6 +102,7 @@ interface CreateBookingResponse {
     id: string;
     ticketTypeId: string;
     ticketNameSnapshot: string;
+    eventTitleSnapshot: string;
     unitPriceSnapshot: number;
     quantity: number;
     lineTotal: number;
@@ -111,7 +112,7 @@ interface CreateBookingResponse {
 }
 ```
 
-The server creates a Stripe-hosted Checkout Session after the booking reservation commits. The response includes the verified HTTPS `checkoutUrl` and Stripe-aligned `holdExpiresAt`; raw Stripe Session IDs and PaymentIntent IDs are not included in the API JSON. Stripe appends its Session ID to the configured success URL as a reference only. First creation returns HTTP 201; a safe idempotent replay returns HTTP 200 and the same stored Checkout URL. The browser must redirect to `checkoutUrl`; opening the success URL does not confirm payment. Only Phase 12's verified webhook can mark Payment `SUCCEEDED` and Booking `CONFIRMED`. The server stores a SHA-256 request fingerprint alongside the unique buyer/key pair. Stripe Checkout creation uses a deterministic idempotency key derived from the internal Payment ID; ambiguous network failures retain the hold for a safe retry, while definitive invalid/authentication/permission failures release the reservation.
+The server creates a Stripe-hosted Checkout Session after the booking reservation commits. The response includes the verified HTTPS `checkoutUrl` and Stripe-aligned `holdExpiresAt`; raw Stripe Session IDs and PaymentIntent IDs are not included in the API JSON. Stripe appends its Session ID to the configured success URL as a reference only. First creation returns HTTP 201; a safe idempotent replay returns HTTP 200 and the same stored Checkout URL. The browser must redirect to `checkoutUrl`; opening the success URL does not confirm payment. Only Phase 12's verified webhook can mark Payment `SUCCEEDED` and Booking `CONFIRMED`. The server stores a SHA-256 request fingerprint alongside the unique buyer/key pair. Stripe Checkout creation uses a deterministic idempotency key derived from the internal Payment ID and immutable Event/ticket name, expiry and return-URL snapshots. Ambiguous network failures retain the hold for a safe retry; idempotency conflicts never release inventory. Unresolved creation is not retried after the provider idempotency retention window and is moved to payment review after the original hold expires.
 
 | Method | Route | Access / contract |
 |---|---|---|
