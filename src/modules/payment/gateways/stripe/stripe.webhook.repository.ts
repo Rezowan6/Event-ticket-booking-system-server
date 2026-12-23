@@ -261,7 +261,13 @@ export class StripeWebhookRepository {
   ): Promise<WebhookOutcome> {
     const booking = payment.booking;
 
-    if (payment.status === 'REFUNDED' || booking.status === 'REFUNDED') {
+    if (
+      payment.status === 'REFUNDED' ||
+      payment.status === 'REFUND_PENDING' ||
+      booking.status === 'REFUNDED' ||
+      booking.status === 'REFUND_PENDING' ||
+      booking.status === 'COMPLETED'
+    ) {
       return 'PAYMENT_REVIEW';
     }
 
