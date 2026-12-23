@@ -93,7 +93,7 @@ Phase 10 reservation response `data` (before Stripe Checkout is integrated):
 interface CreateBookingResponse {
   bookingId: string;
   bookingCode: string;
-  status: "PENDING_PAYMENT" | "EXPIRED";
+  status: BookingStatus;
   holdExpiresAt: string | null;
   totalAmount: number;
   currency: string;
