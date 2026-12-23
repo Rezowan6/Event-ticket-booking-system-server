@@ -248,7 +248,7 @@ export class PaymentService {
         `booking-checkout-${payment.id}`,
       );
     } catch (error) {
-      if (stripeGateway.isDefinitiveRequestError(error)) {
+      if (!recoveringAmbiguousCheckout && stripeGateway.isDefinitiveRequestError(error)) {
         try {
           await bookingRepository.failPendingBookingCheckout(booking.id, buyerId);
         } catch (compensationError) {
