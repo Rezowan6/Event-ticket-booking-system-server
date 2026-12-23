@@ -97,8 +97,16 @@ interface CreateBookingResponse {
   holdExpiresAt: string | null;
   totalAmount: number;
   currency: string;
-  items: BookingItemSnapshot[];
-  payments: PaymentSummary[];
+  items: Array<{
+    id: string;
+    ticketTypeId: string;
+    ticketNameSnapshot: string;
+    unitPriceSnapshot: number;
+    quantity: number;
+    lineTotal: number;
+    ticketType: { event: { id: string; title: string; slug: string; city: string; venue: string; startsAt: string } };
+  }>;
+  payments: Array<{ id: string; provider: string; status: PaymentStatus; amount: number; currency: string; createdAt: string; updatedAt: string }>;
 }
 ```
 
