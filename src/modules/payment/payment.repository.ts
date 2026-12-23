@@ -134,6 +134,7 @@ export class PaymentRepository {
       meta: createPaginationMeta(query.page, query.pageSize, totalItems),
     };
   }
+
   findCheckoutContext(bookingId: string, buyerId: string): Promise<CheckoutContext | null> {
     return prisma.booking.findFirst({
       where: {
