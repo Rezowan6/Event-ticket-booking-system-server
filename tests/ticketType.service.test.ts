@@ -40,6 +40,22 @@ describe('TicketTypeService - Phase 8', () => {
     expect(repositoryMocks.create).not.toHaveBeenCalled();
   });
 
+  it('returns 404 when public ticket tiers belong to an unpublished or missing event', async () => {
+    repositoryMocks.listPublicByEvent.mockResolvedValue(null);
+    await expect(ticketTypeService.listPublicByEvent('event-id'))
+      .rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+  });
+
+  it('rejects event currency mismatch', async () => {
+    repositoryMocks.create.mockResolvedValue({ kind: 'CURRENCY_MISMATCH' });
+    await expect(ticketTypeService.create('event-id', 'organizer-id', {
+      name: 'VIP',
+      priceAmount: 5000,
+      currency: 'eur',
+      totalQuantity: 10,
+    })).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+  });
+
   it('rejects reducing capacity below reserved plus sold inventory', async () => {
     repositoryMocks.update.mockResolvedValue({ kind: 'QUANTITY_BELOW_COMMITTED' });
     await expect(ticketTypeService.update('ticket-id', 'organizer-id', { totalQuantity: 4 }))
