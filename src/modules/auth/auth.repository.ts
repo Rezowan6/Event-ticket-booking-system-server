@@ -12,7 +12,7 @@ export class AuthRepository {
     return prisma.user.findUnique({ where: { id } });
   }
 
-  async resolveGoogleAccount(data: GoogleIdentity): Promise<User> {
+  async resolveGoogleAccount(data: GoogleIdentity): Promise<User | null> {
     const provider = 'google';
 
     const accountWhere = {
@@ -42,8 +42,9 @@ export class AuthRepository {
             email: data.email,
           },
         });
+        const existingUser = user !== null;
 
-        // 3. Create a new Google user when necessary.
+        // 3. Create a Google user when the email is not already registered.
         if (!user) {
           user = await tx.user.create({
             data: {
@@ -61,8 +62,15 @@ export class AuthRepository {
           return user;
         }
 
-        // A verified Google email also verifies the matched
-        // account's email without changing its password or role.
+        // A verified but non-authoritative third-party email must not
+        // silently link to an existing password account. A previously
+        // linked provider identity was handled above and can still sign in.
+        if (existingUser && !data.emailIsAuthoritative) {
+          return null;
+        }
+
+        // An authoritative Google email can verify the matched account
+        // without changing its password, role, or account status.
         if (!user.emailVerifiedAt) {
           user = await tx.user.update({
             where: {
@@ -125,6 +133,24 @@ export class AuthRepository {
     });
   }
 
+  async updatePasswordHash(
+    userId: string,
+    currentPasswordHash: string,
+    nextPasswordHash: string,
+  ): Promise<boolean> {
+    const updated = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        passwordHash: currentPasswordHash,
+      },
+      data: {
+        passwordHash: nextPasswordHash,
+      },
+    });
+
+    return updated.count === 1;
+  }
+
   createRefreshToken(data: {
     userId: string;
     tokenHash: string;
@@ -164,26 +190,69 @@ export class AuthRepository {
     newTokenHash: string;
     userId: string;
     familyId: string;
+    now: Date;
     expiresAt: Date;
-  }) {
-    return prisma.$transaction(async (tx) => {
-      await tx.refreshToken.update({
-        where: { id: params.oldTokenId },
-        data: {
-          revokedAt: new Date(),
-          replacedByTokenHash: params.newTokenHash,
-        },
-      });
+  }): Promise<boolean> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await prisma.$transaction(
+          async (tx) => {
+            // Compare-and-set prevents two concurrent refresh requests from
+            // rotating the same token and creating multiple active descendants.
+            const claimed = await tx.refreshToken.updateMany({
+              where: {
+                id: params.oldTokenId,
+                tokenHash: params.oldTokenHash,
+                userId: params.userId,
+                familyId: params.familyId,
+                revokedAt: null,
+                replacedByTokenHash: null,
+                expiresAt: { gt: params.now },
+                user: { is: { status: 'ACTIVE' } },
+              },
+              data: {
+                revokedAt: params.now,
+                replacedByTokenHash: params.newTokenHash,
+              },
+            });
 
-      return tx.refreshToken.create({
-        data: {
-          userId: params.userId,
-          tokenHash: params.newTokenHash,
-          familyId: params.familyId,
-          expiresAt: params.expiresAt,
-        },
-      });
-    });
+            if (claimed.count !== 1) {
+              return false;
+            }
+
+            await tx.refreshToken.create({
+              data: {
+                userId: params.userId,
+                tokenHash: params.newTokenHash,
+                familyId: params.familyId,
+                expiresAt: params.expiresAt,
+              },
+            });
+
+            return true;
+          },
+          {
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            maxWait: 5_000,
+            timeout: 10_000,
+          },
+        );
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2034' &&
+          attempt === 0
+        ) {
+          // A concurrent rotation may have committed. Retry against the new
+          // row state so the old token is observed as already consumed.
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    throw new Error('Refresh token rotation retry exhausted');
   }
 
   revokeRefreshTokenFamily(familyId: string) {

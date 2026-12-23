@@ -4,7 +4,11 @@ import type { User } from '@prisma/client';
 import { env } from '../../configs/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { signAccessToken } from '../../utils/jwt.util.js';
-import { hashPassword, comparePassword } from '../../utils/password.util.js';
+import {
+  hashPassword,
+  comparePassword,
+  needsPasswordRehash,
+} from '../../utils/password.util.js';
 import { generateRefreshToken, hashToken } from '../../utils/tokenHash.util.js';
 import { parseDurationToMs } from '../../utils/duration.util.js';
 import { authRepository } from './auth.repository.js';
@@ -29,9 +33,9 @@ function toPublicUser(user: User): PublicUser {
   };
 }
 
-function refreshExpiryDate(): Date {
+function refreshExpiryDate(now = new Date()): Date {
   const ms = parseDurationToMs(env.REFRESH_TOKEN_EXPIRES_IN);
-  return new Date(Date.now() + ms);
+  return new Date(now.getTime() + ms);
 }
 
 function refreshCookieMaxAgeMs(): number {
@@ -87,12 +91,16 @@ export class AuthService {
 
     const passwordOk = await comparePassword(input.password, user.passwordHash);
 
-    if (!passwordOk) {
+    if (!passwordOk || user.status === 'BLOCKED') {
+      // Keep credential failures indistinguishable to avoid account-state disclosure.
       throw ApiError.unauthorized('Invalid email or password');
     }
 
-    if (user.status === 'BLOCKED') {
-      throw ApiError.unauthorized('Account is blocked');
+    // Upgrade legacy bcrypt hashes that were not pre-hashed before bcrypt.
+    // The conditional write is safe when multiple successful logins race.
+    if (needsPasswordRehash(user.passwordHash)) {
+      const upgradedHash = await hashPassword(input.password);
+      await authRepository.updatePasswordHash(user.id, user.passwordHash, upgradedHash);
     }
 
     return this.createLoginSession(user);
@@ -116,7 +124,9 @@ export class AuthService {
       throw ApiError.unauthorized('Refresh token reuse detected');
     }
 
-    if (stored.expiresAt.getTime() < Date.now()) {
+    const now = new Date();
+
+    if (stored.expiresAt.getTime() <= now.getTime()) {
       await authRepository.revokeRefreshTokenByHash(tokenHash);
       throw ApiError.unauthorized('Refresh token expired');
     }
@@ -129,14 +139,22 @@ export class AuthService {
     const newRaw = generateRefreshToken();
     const newHash = hashToken(newRaw);
 
-    await authRepository.rotateRefreshToken({
+    const rotated = await authRepository.rotateRefreshToken({
       oldTokenId: stored.id,
       oldTokenHash: tokenHash,
       newTokenHash: newHash,
       userId: stored.userId,
       familyId: stored.familyId,
-      expiresAt: refreshExpiryDate(),
+      now,
+      expiresAt: refreshExpiryDate(now),
     });
+
+    if (!rotated) {
+      // A concurrent request already consumed this token, or the account
+      // was revoked between lookup and rotation. Revoke the whole family.
+      await authRepository.revokeRefreshTokenFamily(stored.familyId);
+      throw ApiError.unauthorized('Refresh token reuse detected');
+    }
 
     const { token: accessToken } = signAccessToken(stored.userId);
 
@@ -171,6 +189,12 @@ export class AuthService {
       name: identity.name,
       emailIsAuthoritative: identity.emailIsAuthoritative,
     });
+
+    if (!user) {
+      throw ApiError.conflict(
+        'This Google email cannot be safely linked to an existing account. Sign in with the existing account first',
+      );
+    }
 
     // Step 3: Reject blocked accounts.
     if (user.status === 'BLOCKED') {

@@ -19,17 +19,29 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
       throw ApiError.forbidden('Missing Origin header');
     }
 
-    const allowed = env.FRONTEND_URL.replace(/\/$/, '');
+    const allowedOrigin = new URL(env.FRONTEND_URL).origin;
+    const matchesAllowedOrigin = (value: string): boolean => {
+      try {
+        const parsed = new URL(value);
+        return (
+          parsed.origin === allowedOrigin &&
+          parsed.username.length === 0 &&
+          parsed.password.length === 0
+        );
+      } catch {
+        return false;
+      }
+    };
 
     if (origin) {
-      if (origin.replace(/\/$/, '') !== allowed) {
+      if (!matchesAllowedOrigin(origin)) {
         throw ApiError.forbidden('Invalid Origin');
       }
       next();
       return;
     }
 
-    if (referer && referer.startsWith(allowed)) {
+    if (referer && matchesAllowedOrigin(referer)) {
       next();
       return;
     }
