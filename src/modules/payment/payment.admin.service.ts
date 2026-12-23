@@ -94,8 +94,6 @@ export class PaymentAdminService {
       bookingId,
       bookingStatus: 'REFUND_PENDING' as const,
       paymentStatus: 'REFUND_PENDING' as const,
-      stripeRefundStatus: refund.status,
-      message: 'Refund request accepted; final status will be updated by the verified Stripe webhook',
     };
   }
 }
