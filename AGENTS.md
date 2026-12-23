@@ -4,9 +4,15 @@
 
 ## Source of truth
 
-Project-এর feature scope, phase order, database design, API contract ও business policy-এর source of truth:
+Project-এর feature scope ও phase order-এর source of truth:
 
 `doc/EVENT-TICKET-BOOKING-SERVER-IMPLEMENTATION-PHASE-PLAN-BN.md`
+
+Endpoint, request/response DTO, enum, pagination ও client-server integration-এর canonical contract:
+
+`doc/API-CONTRACT.md`
+
+Client repository-র `doc/API-CONTRACT.md` এই server copy-এর identical mirror হতে হবে; contract পরিবর্তন হলে দুই repository ও দুই implementation plan একই change-এ update করতে হবে।
 
 কোনো implementation শুরু করার আগে plan-এর সংশ্লিষ্ট section পড়বে এবং repository-র বর্তমান code/config/schema inspect করবে।
 
@@ -139,7 +145,7 @@ Inventory release-এর পরে late verified success এলে:
 - Ticket issue করবে না।
 - Released inventory mutate করবে না বা reserved inventory আছে এমন ভান করবে না।
 - Booking `CONFIRMED` করবে না।
-- Hiring scope-এ Admin-reviewed refund default resolution।
+- Hiring scope-এ Admin-reviewed full refund default resolution; API route `POST /api/v1/admin/bookings/:bookingId/refund`, request `{ reason: string }`।
 - Refund initiate হলে `REFUND_PENDING`, এবং verified Stripe refund confirmation-এর পরই `REFUNDED` হবে।
 - Review/refund actor ও action `AuditLog`-এ রাখতে হবে।
 
