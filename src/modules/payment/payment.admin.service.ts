@@ -14,7 +14,14 @@ export class PaymentAdminService {
     if (!booking) throw ApiError.notFound('Payment review booking not found');
     return {
       ...booking,
-      payments: booking.payments.map(({ stripePaymentIntentId: _internalReference, ...payment }) => payment),
+      payments: booking.payments.map((payment) => ({
+        id: payment.id,
+        provider: payment.provider,
+        status: payment.status,
+        amount: payment.amount,
+        currency: payment.currency,
+        createdAt: payment.createdAt,
+      })),
     };
   }
 
