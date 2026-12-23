@@ -1,3 +1,4 @@
+import Stripe from 'stripe';
 import { ApiError } from '../../utils/ApiError.js';
 import { logger } from '../../utils/logger.js';
 import { paymentAdminRepository } from './payment.admin.repository.js';
@@ -50,7 +51,7 @@ export class PaymentAdminService {
       throw ApiError.conflict('Booking does not have one refundable Stripe payment');
     }
 
-    let refund;
+    let refund: Stripe.Refund;
     try {
       refund = await stripeGateway.createFullRefund(
         claim.paymentIntentId,
