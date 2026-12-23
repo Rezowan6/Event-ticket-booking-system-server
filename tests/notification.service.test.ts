@@ -58,6 +58,7 @@ describe('NotificationService', () => {
               startsAt: '2027-01-01T10:00:00.000Z',
               venue: 'Main Hall',
               city: 'Dhaka',
+              timezone: 'Asia/Dhaka',
             },
           ],
           ticketCount: 2,
