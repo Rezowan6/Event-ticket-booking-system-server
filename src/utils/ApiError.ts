@@ -11,6 +11,7 @@ export type ApiErrorCode =
   | 'INTERNAL_ERROR'
   | 'BAD_REQUEST'
   | 'PAYMENT_ERROR'
+  | 'SERVICE_UNAVAILABLE'
   | 'DOMAIN_ERROR';
 
 export class ApiError extends Error {
@@ -65,6 +66,10 @@ export class ApiError extends Error {
 
   static rateLimited(message = 'Too many requests') {
     return new ApiError(429, message, 'RATE_LIMITED');
+  }
+
+  static serviceUnavailable(message = 'Service temporarily unavailable') {
+    return new ApiError(503, message, 'SERVICE_UNAVAILABLE');
   }
 
   static internal(message = 'Internal server error') {
