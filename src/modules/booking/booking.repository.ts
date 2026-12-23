@@ -73,6 +73,7 @@ export type ReleaseBookingResult =
   | { kind: 'NOT_FOUND' }
   | { kind: 'NOT_PENDING' }
   | { kind: 'NOT_DUE' }
+  | { kind: 'CHECKOUT_IN_PROGRESS' }
   | { kind: 'UPDATED'; booking: BookingRecord };
 
 class BookingTransactionAbort extends Error {
@@ -388,11 +389,25 @@ export class BookingRepository {
               quantity: true,
             },
           },
+          payments: {
+            select: {
+              stripeCheckoutSessionId: true,
+              checkoutCreationStartedAt: true,
+            },
+          },
         },
       });
 
       if (!current) return { kind: 'NOT_FOUND' };
       if (current.status !== 'PENDING_PAYMENT') return { kind: 'NOT_PENDING' };
+      if (
+        action === 'CANCELLED' &&
+        current.payments.some(
+          (payment) => payment.checkoutCreationStartedAt && !payment.stripeCheckoutSessionId,
+        )
+      ) {
+        return { kind: 'CHECKOUT_IN_PROGRESS' };
+      }
 
       const expired =
         current.holdExpiresAt === null || current.holdExpiresAt.getTime() <= now.getTime();
