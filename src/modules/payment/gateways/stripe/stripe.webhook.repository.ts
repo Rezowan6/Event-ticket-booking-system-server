@@ -157,21 +157,21 @@ export class StripeWebhookRepository {
       return { duplicate: false, outcome: 'IGNORED' };
     }
 
-    const type =
-      session.status === 'expired'
-        ? 'checkout.session.expired'
-        : 'checkout.session.completed';
-    const event = {
+    const baseEvent = {
       id: `reconcile_${session.id}_${session.status}_${session.payment_status}`,
-      object: 'event',
+      object: 'event' as const,
       api_version: null,
       created: Math.floor(now.getTime() / 1000),
-      data: { object: session, previous_attributes: null },
+      data: { object: session },
       livemode: session.livemode,
       pending_webhooks: 0,
       request: null,
-      type,
-    } as Stripe.Event;
+    };
+
+    const event: Stripe.Event =
+      session.status === 'expired'
+        ? { ...baseEvent, type: 'checkout.session.expired' }
+        : { ...baseEvent, type: 'checkout.session.completed' };
 
     return this.processEvent(event, now);
   }
