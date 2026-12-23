@@ -74,10 +74,19 @@ export class TicketTypeRepository {
         const salesStartAt = input.salesStartAt ?? null;
         const salesEndAt = input.salesEndAt ?? null;
         if (
-          (salesStartAt && (salesStartAt < new Date() || salesStartAt >= event.endsAt)) ||
-          (salesEndAt && (salesEndAt > event.endsAt || salesEndAt <= (salesStartAt ?? new Date())))
+          (salesStartAt && salesStartAt >= event.startsAt) ||
+          (salesEndAt && (salesEndAt > event.startsAt || salesEndAt <= new Date())) ||
+          (salesStartAt && salesEndAt && salesEndAt <= salesStartAt)
         ) {
           return { kind: 'INVALID_SALES_WINDOW' as const };
+        }
+
+        const existingCurrency = await tx.ticketType.findFirst({
+          where: { eventId },
+          select: { currency: true },
+        });
+        if (existingCurrency && existingCurrency.currency !== input.currency) {
+          return { kind: 'CURRENCY_MISMATCH' as const };
         }
 
         const ticketType = await tx.ticketType.create({
@@ -134,11 +143,21 @@ export class TicketTypeRepository {
         const nextSalesStart = input.salesStartAt === undefined ? current.salesStartAt : input.salesStartAt;
         const nextSalesEnd = input.salesEndAt === undefined ? current.salesEndAt : input.salesEndAt;
         if (
-          (nextSalesStart && nextSalesStart >= current.event.endsAt) ||
-          (nextSalesEnd && nextSalesEnd > current.event.endsAt) ||
+          (nextSalesStart && nextSalesStart >= current.event.startsAt) ||
+          (nextSalesEnd && nextSalesEnd > current.event.startsAt) ||
           (nextSalesStart && nextSalesEnd && nextSalesEnd <= nextSalesStart)
         ) {
           return { kind: 'INVALID_SALES_WINDOW' as const };
+        }
+
+        if (input.currency !== undefined) {
+          const otherCurrency = await tx.ticketType.findFirst({
+            where: { eventId: current.eventId, id: { not: ticketTypeId } },
+            select: { currency: true },
+          });
+          if (otherCurrency && otherCurrency.currency !== input.currency) {
+            return { kind: 'CURRENCY_MISMATCH' as const };
+          }
         }
 
         const data: Prisma.TicketTypeUpdateInput = {
