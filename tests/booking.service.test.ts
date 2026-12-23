@@ -12,6 +12,7 @@ const repositoryMocks = vi.hoisted(() => ({
 const paymentMocks = vi.hoisted(() => ({
   assertConfigured: vi.fn(),
   createCheckoutForBooking: vi.fn(),
+  cancelCheckoutForBooking: vi.fn(),
 }));
 
 vi.mock('../src/modules/booking/booking.repository.js', () => ({
@@ -129,7 +130,10 @@ describe('BookingService - Phase 10', () => {
   });
 
   it('does not allow cancelling a non-pending booking', async () => {
-    repositoryMocks.cancelPendingBooking.mockResolvedValue({ kind: 'NOT_PENDING' });
+    paymentMocks.cancelCheckoutForBooking.mockRejectedValue({
+      statusCode: 409,
+      code: 'CONFLICT',
+    });
 
     await expect(bookingService.cancelMyBooking('booking-id', 'buyer-id'))
       .rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
