@@ -15,6 +15,7 @@ export interface BookingConfirmedNotificationPayload {
     startsAt: string;
     venue: string;
     city: string;
+    timezone: string;
   }>;
   ticketCount: number;
 }
