@@ -322,5 +322,6 @@ model NotificationOutbox {
 
   @@index([status, availableAt])
   @@index([status, lockedAt])
+  @@index([status, lastAttemptAt])
   @@map("notification_outbox")
 }
