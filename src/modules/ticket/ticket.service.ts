@@ -31,7 +31,7 @@ export class TicketService {
       qrPayload:
         ticket.status === 'ACTIVE' &&
         ticket.bookingItem.booking.status === 'CONFIRMED' &&
-        ticket.bookingItem.booking.payments.length > 0
+        ticket.bookingItem.booking.payments.some((payment) => payment.status === 'SUCCEEDED')
           ? ticketCode
           : null,
     };
