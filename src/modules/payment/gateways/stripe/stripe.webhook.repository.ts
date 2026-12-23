@@ -312,10 +312,13 @@ export class StripeWebhookRepository {
         throw new Error('Booking state changed during payment fulfillment');
       }
 
-      await tx.payment.updateMany({
+      const paid = await tx.payment.updateMany({
         where: { id: payment.id, status: { in: ['PENDING', 'FAILED'] } },
         data: { status: 'SUCCEEDED', failureReason: null },
       });
+      if (paid.count !== 1) {
+        throw new Error('Payment state changed during successful fulfillment');
+      }
 
       await tx.auditLog.create({
         data: {
@@ -397,10 +400,13 @@ export class StripeWebhookRepository {
     });
     if (updated.count !== 1) throw new Error('Booking state changed during expiry processing');
 
-    await tx.payment.updateMany({
+    const expiredPayment = await tx.payment.updateMany({
       where: { id: payment.id, status: 'PENDING' },
       data: { status: 'EXPIRED', failureReason: reason },
     });
+    if (expiredPayment.count !== 1) {
+      throw new Error('Payment state changed during Checkout expiry processing');
+    }
 
     await tx.auditLog.create({
       data: {
@@ -438,10 +444,13 @@ export class StripeWebhookRepository {
     });
     if (updated.count !== 1) throw new Error('Booking state changed during failed payment processing');
 
-    await tx.payment.updateMany({
+    const failedPayment = await tx.payment.updateMany({
       where: { id: payment.id, status: 'PENDING' },
       data: { status: nextPaymentStatus, failureReason: reason },
     });
+    if (failedPayment.count !== 1) {
+      throw new Error('Payment state changed during failed Checkout processing');
+    }
 
     await tx.auditLog.create({
       data: {
@@ -489,11 +498,17 @@ export class StripeWebhookRepository {
           ...(intent.metadata?.paymentId ? [{ id: intent.metadata.paymentId }] : []),
         ],
       },
-      select: { id: true, status: true },
+      select: { id: true, status: true, amount: true, currency: true },
     });
 
     if (!payment) return 'PAYMENT_NOT_FOUND';
     if (payment.status !== 'PENDING') return 'IGNORED';
+    if (
+      payment.amount !== intent.amount ||
+      payment.currency.toLowerCase() !== intent.currency.toLowerCase()
+    ) {
+      return 'PAYLOAD_MISMATCH';
+    }
 
     await tx.payment.update({
       where: { id: payment.id },
@@ -520,6 +535,13 @@ export class StripeWebhookRepository {
     });
 
     if (!payment) return 'PAYMENT_NOT_FOUND';
+    if (
+      charge.amount !== payment.amount ||
+      charge.currency.toLowerCase() !== payment.currency.toLowerCase()
+    ) {
+      return 'PAYLOAD_MISMATCH';
+    }
+
     if (charge.amount_refunded < payment.amount || !charge.refunded) {
       await tx.auditLog.create({
         data: {
@@ -543,7 +565,14 @@ export class StripeWebhookRepository {
       data: { status: 'REFUNDED' },
     });
 
-    if (payment.booking.status === 'CONFIRMED' || payment.booking.status === 'REFUND_PENDING') {
+    if (payment.booking.status === 'PENDING_PAYMENT') {
+      await this.releaseReservedInventory(tx, payment.booking.items);
+    }
+
+    if (
+      payment.booking.status !== 'REFUNDED' &&
+      payment.booking.status !== 'COMPLETED'
+    ) {
       await tx.booking.update({
         where: { id: payment.booking.id },
         data: {
