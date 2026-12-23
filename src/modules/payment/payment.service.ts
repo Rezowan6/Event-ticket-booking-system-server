@@ -134,10 +134,16 @@ export class PaymentService {
       throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
-    let claimedExpiry: Date | null;
+    let checkoutClaim: Awaited<
+      ReturnType<typeof paymentRepository.beginCheckoutSessionCreation>
+    >;
     try {
-      claimedExpiry = recoveringAmbiguousCheckout
-        ? payment.checkoutExpiresAt
+      checkoutClaim = recoveringAmbiguousCheckout
+        ? {
+            expiresAt: payment.checkoutExpiresAt!,
+            successUrl: payment.checkoutSuccessUrl ?? successUrl,
+            cancelUrl: payment.checkoutCancelUrl ?? cancelUrl,
+          }
         : await paymentRepository.beginCheckoutSessionCreation({
             bookingId: booking.id,
             buyerId,
@@ -157,8 +163,10 @@ export class PaymentService {
     }
 
     let expiresAt: Date;
-    if (claimedExpiry) {
-      expiresAt = claimedExpiry;
+    if (checkoutClaim) {
+      expiresAt = checkoutClaim.expiresAt;
+      successUrl = checkoutClaim.successUrl;
+      cancelUrl = checkoutClaim.cancelUrl;
     } else {
       booking = await paymentRepository.findCheckoutContext(bookingId, buyerId);
       if (!booking || booking.status !== 'PENDING_PAYMENT') {
