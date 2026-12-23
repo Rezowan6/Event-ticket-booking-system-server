@@ -144,7 +144,7 @@ After inventory release, a verified late payment transitions Booking to `PAYMENT
 
 Only verified Stripe refund webhook changes state to `REFUNDED`. Initiation alone is not confirmation. Actor, reason, provider reference, and transition are audited. Partial refunds are out of scope.
 
-The Admin payment list supports optional `status`, three-letter `currency`, case-insensitive `search` across booking code/buyer name/email, inclusive `from`/`to` payment-created date filters, and bounded pagination (`pageSize` maximum 50). The payment-review detail endpoint only returns bookings currently in `PAYMENT_REVIEW`; internal Stripe PaymentIntent identifiers are not returned.
+The Admin payment list supports optional `status`, three-letter `currency`, case-insensitive `search` across booking code/buyer name/email, integer minor-unit `minAmount`/`maxAmount` bounds, inclusive `from`/`to` payment-created date filters, and bounded pagination (`pageSize` maximum 50). The payment-review detail endpoint only returns bookings currently in `PAYMENT_REVIEW`; internal Stripe PaymentIntent identifiers are not returned.
 
 Refund initiation claims the Booking and Payment state in one Serializable transaction before calling Stripe. The Stripe refund request uses a deterministic idempotency key per booking. A definitive Stripe rejection restores the booking/payment to `PAYMENT_REVIEW`/`SUCCEEDED`; an ambiguous network result remains `REFUND_PENDING` so retry uses the same provider idempotency key. Neither a successful API response nor a Stripe refund object directly marks the database as `REFUNDED`; the verified `charge.refunded` webhook remains the sole finalizer.
 
@@ -158,7 +158,7 @@ Refund initiation claims the Booking and Payment state in one Serializable trans
 | PATCH | `/admin/users/:userId/status` | Admin; block/unblock + session revoke |
 | GET | `/admin/events` | Admin, paginated |
 | GET | `/admin/bookings` | Admin, paginated |
-| GET | `/admin/payments` | Admin; filter by `status`, `currency`, `search`, `from`, `to`; paginated |
+| GET | `/admin/payments` | Admin; filter by `status`, `currency`, `search`, `minAmount`, `maxAmount`, `from`, `to`; paginated |
 | GET | `/admin/bookings/:bookingId/payment-review` | Admin; `PAYMENT_REVIEW` booking detail without raw Stripe identifiers |
 | POST | `/admin/bookings/:bookingId/refund` | Admin, eligible full refund |
 
