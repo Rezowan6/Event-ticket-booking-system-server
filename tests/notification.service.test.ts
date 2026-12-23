@@ -95,7 +95,15 @@ describe('NotificationService', () => {
         payload: {
           bookingCode: 'BOOK-123',
           buyerName: 'Attendee',
-          events: [],
+          events: [
+            {
+              title: 'Sample Event',
+              startsAt: '2027-01-01T10:00:00.000Z',
+              venue: 'Main Hall',
+              city: 'Dhaka',
+              timezone: 'Asia/Dhaka',
+            },
+          ],
           ticketCount: 1,
         },
         attempts: 2,
