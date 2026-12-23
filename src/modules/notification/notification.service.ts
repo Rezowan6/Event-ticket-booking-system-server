@@ -23,6 +23,8 @@ const bookingConfirmedSchema = z.object({
   ticketCount: z.number().int().nonnegative(),
 });
 
+const MAX_EMAIL_BATCH_SIZE = 20;
+
 const refundConfirmedSchema = z.object({
   bookingCode: z.string().min(1).max(32),
   buyerName: z.string().min(1).max(120),
@@ -95,7 +97,7 @@ export class NotificationService {
     const notifications = await notificationRepository.claimDue(
       now,
       staleBefore,
-      batchSize,
+      Math.min(batchSize, MAX_EMAIL_BATCH_SIZE),
     );
 
     let sent = 0;
