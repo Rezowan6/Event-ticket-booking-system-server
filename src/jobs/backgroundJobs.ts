@@ -10,6 +10,14 @@ let activeRun: Promise<void> | null = null;
 async function runTask<T>(name: string, task: () => Promise<T>): Promise<void> {
   try {
     const result = await task();
+    if (
+      typeof result === 'object' &&
+      result !== null &&
+      'skipped' in result &&
+      result.skipped === true
+    ) {
+      return;
+    }
     logger.info({ job: name, result }, 'Background job completed');
   } catch (error) {
     logger.error({ err: error, job: name }, 'Background job failed; next scheduled run will retry');
