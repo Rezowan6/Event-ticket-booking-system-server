@@ -21,7 +21,7 @@ export class BookingController {
       statusCode: result.replayed ? 200 : 201,
       message: result.replayed
         ? 'Existing booking returned'
-        : 'Booking created and tickets reserved',
+        : 'Booking created and Stripe Checkout is ready',
       data: {
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
