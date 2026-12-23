@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
 import type { ClaimedNotification, EnqueueNotificationInput } from './notification.interface.js';
 
-const MAX_ATTEMPTS = 10;
+const MAX_ATTEMPTS = 7;
 
 export async function enqueueNotification(
   tx: Prisma.TransactionClient,
