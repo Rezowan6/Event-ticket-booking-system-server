@@ -248,7 +248,10 @@ export class PaymentService {
         `booking-checkout-${payment.id}`,
       );
     } catch (error) {
-      if (!recoveringAmbiguousCheckout && stripeGateway.isDefinitiveRequestError(error)) {
+      const definitiveFailure =
+        !recoveringAmbiguousCheckout && stripeGateway.isDefinitiveRequestError(error);
+
+      if (definitiveFailure) {
         try {
           await bookingRepository.failPendingBookingCheckout(booking.id, buyerId);
         } catch (compensationError) {
@@ -264,12 +267,13 @@ export class PaymentService {
           err: error,
           bookingId,
           paymentId: payment.id,
-          retrySafe: !stripeGateway.isDefinitiveRequestError(error),
+          retrySafe: !definitiveFailure,
+          ambiguousRecovery: recoveringAmbiguousCheckout,
         },
         'Stripe Checkout Session creation failed',
       );
       throw ApiError.serviceUnavailable(
-        stripeGateway.isDefinitiveRequestError(error)
+        definitiveFailure
           ? 'Stripe Checkout could not be started. The ticket reservation was released'
           : 'Stripe Checkout is temporarily unavailable. Retry this request with the same Idempotency-Key',
       );
