@@ -3,7 +3,9 @@ CREATE TYPE "NotificationOutboxStatus" AS ENUM ('PENDING', 'PROCESSING', 'SENT',
 CREATE TYPE "NotificationType" AS ENUM ('BOOKING_CONFIRMED', 'REFUND_CONFIRMED');
 
 ALTER TABLE "payments"
-ADD COLUMN "stripe_reconciled_at" TIMESTAMP(3);
+ADD COLUMN "stripe_reconciled_at" TIMESTAMP(3),
+ADD COLUMN "checkout_success_url" TEXT,
+ADD COLUMN "checkout_cancel_url" TEXT;
 
 CREATE TABLE "notification_outbox" (
     "id" UUID NOT NULL,
