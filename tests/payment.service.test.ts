@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const repositoryMocks = vi.hoisted(() => ({
+  findCheckoutContext: vi.fn(),
+  extendBookingHold: vi.fn(),
+  persistCheckoutSession: vi.fn(),
+}));
+
+const bookingRepositoryMocks = vi.hoisted(() => ({
+  expirePendingBooking: vi.fn(),
+  cancelPendingBooking: vi.fn(),
+}));
+
+const stripeMocks = vi.hoisted(() => ({
+  getStripeClient: vi.fn(),
+  createCheckoutSession: vi.fn(),
+  isDefinitiveRequestError: vi.fn(),
+}));
+
+vi.mock('../src/modules/payment/payment.repository.js', () => ({
+  paymentRepository: repositoryMocks,
+}));
+
+vi.mock('../src/modules/booking/booking.repository.js', () => ({
+  bookingRepository: bookingRepositoryMocks,
+}));
+
+vi.mock('../src/modules/payment/gateways/stripe/stripe.client.js', () => ({
+  getStripeClient: stripeMocks.getStripeClient,
+}));
+
+vi.mock('../src/modules/payment/gateways/stripe/stripe.gateway.js', () => ({
+  stripeGateway: {
+    createCheckoutSession: stripeMocks.createCheckoutSession,
+    isDefinitiveRequestError: stripeMocks.isDefinitiveRequestError,
+  },
+}));
+
+import { paymentService } from '../src/modules/payment/payment.service.js';
+
+const fixedNow = new Date('2026-12-23T12:00:00.000Z');
+const bookingCreatedAt = new Date('2026-12-23T11:59:00.000Z');
+const sessionExpiresAt = new Date('2026-12-23T12:59:00.000Z');
+const sessionExpiresSeconds = Math.floor(sessionExpiresAt.getTime() / 1000);
+
+const checkoutContext = {
+  id: 'booking-id',
+  buyerId: 'buyer-id',
+  status: 'PENDING_PAYMENT',
+  totalAmount: 2500,
+  currency: 'usd',
+  holdExpiresAt: new Date('2026-12-23T12:29:00.000Z'),
+  createdAt: bookingCreatedAt,
+  buyer: { email: 'attendee@example.com', name: 'Attendee' },
+  items: [
+    {
+      id: 'item-id',
+      ticketNameSnapshot: 'General Admission',
+      unitPriceSnapshot: 2500,
+      quantity: 1,
+      lineTotal: 2500,
+      ticketType: { event: { title: 'Sample Event', venue: 'Main Hall', startsAt: fixedNow } },
+    },
+  ],
+  payments: [
+    {
+      id: 'payment-id',
+      status: 'PENDING',
+      amount: 2500,
+      currency: 'usd',
+      stripeCheckoutSessionId: null,
+      stripeCheckoutSessionUrl: null,
+      stripePaymentIntentId: null,
+    },
+  ],
+};
+
+const stripeSession = {
+  id: 'cs_test_session',
+  url: 'https://checkout.stripe.com/c/pay/cs_test_session',
+  mode: 'payment',
+  status: 'open',
+  livemode: false,
+  client_reference_id: 'booking-id',
+  metadata: { bookingId: 'booking-id', paymentId: 'payment-id' },
+  amount_total: 2500,
+  currency: 'usd',
+  expires_at: sessionExpiresSeconds,
+  payment_intent: 'pi_test_intent',
+};
+
+describe('PaymentService - Stripe Checkout Phase 11', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(fixedNow);
+    vi.resetAllMocks();
+    stripeMocks.getStripeClient.mockReturnValue({});
+    repositoryMocks.findCheckoutContext.mockResolvedValue(checkoutContext);
+    repositoryMocks.extendBookingHold.mockResolvedValue(true);
+    repositoryMocks.persistCheckoutSession.mockResolvedValue(undefined);
+    stripeMocks.createCheckoutSession.mockResolvedValue(stripeSession);
+    stripeMocks.isDefinitiveRequestError.mockReturnValue(false);
+  });
+
+  it('creates a Checkout Session using the persisted booking snapshot and stable payment idempotency key', async () => {
+    const result = await paymentService.createCheckoutForBooking('booking-id', 'buyer-id');
+
+    expect(result).toEqual({
+      checkoutUrl: stripeSession.url,
+      checkoutExpiresAt: sessionExpiresAt,
+    });
+    expect(stripeMocks.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookingId: 'booking-id',
+        paymentId: 'payment-id',
+        customerEmail: 'attendee@example.com',
+        currency: 'usd',
+        lineItems: [{ name: 'Sample Event — General Admission', unitAmount: 2500, quantity: 1 }],
+        expiresAt: sessionExpiresAt,
+      }),
+      'booking-checkout-payment-id',
+    );
+    expect(repositoryMocks.persistCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookingId: 'booking-id',
+        paymentId: 'payment-id',
+        sessionId: 'cs_test_session',
+        sessionUrl: stripeSession.url,
+        paymentIntentId: 'pi_test_intent',
+        expiresAt: sessionExpiresAt,
+      }),
+    );
+  });
+
+  it('returns a previously persisted Checkout URL without creating another Stripe Session', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: sessionExpiresAt,
+      payments: [{
+        ...checkoutContext.payments[0],
+        stripeCheckoutSessionId: 'cs_test_session',
+        stripeCheckoutSessionUrl: stripeSession.url,
+      }],
+    });
+
+    const result = await paymentService.createCheckoutForBooking('booking-id', 'buyer-id');
+
+    expect(result.checkoutUrl).toBe(stripeSession.url);
+    expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('expires a booking whose inventory hold has already elapsed', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: new Date('2026-12-23T11:59:59.000Z'),
+    });
+
+    await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 409 });
+    expect(bookingRepositoryMocks.expirePendingBooking).toHaveBeenCalledWith(
+      'booking-id',
+      fixedNow,
+    );
+    expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects inconsistent persisted payment totals before calling Stripe', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      payments: [{ ...checkoutContext.payments[0], amount: 2400 }],
+    });
+
+    await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 409 });
+    expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('releases inventory after a definitive Stripe request error', async () => {
+    const stripeError = new Error('Invalid Stripe Checkout parameters');
+    stripeMocks.createCheckoutSession.mockRejectedValue(stripeError);
+    stripeMocks.isDefinitiveRequestError.mockReturnValue(true);
+
+    await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(bookingRepositoryMocks.cancelPendingBooking).toHaveBeenCalledWith(
+      'booking-id',
+      'buyer-id',
+    );
+  });
+
+  it('keeps the hold for retry after an ambiguous network failure', async () => {
+    stripeMocks.createCheckoutSession.mockRejectedValue(new Error('socket timeout'));
+
+    await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(bookingRepositoryMocks.cancelPendingBooking).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unexpected Checkout URL host', async () => {
+    stripeMocks.createCheckoutSession.mockResolvedValue({
+      ...stripeSession,
+      url: 'https://attacker.example/checkout',
+    });
+
+    await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(repositoryMocks.persistCheckoutSession).not.toHaveBeenCalled();
+  });
+});
