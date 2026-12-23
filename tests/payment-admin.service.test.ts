@@ -37,6 +37,51 @@ describe('PaymentAdminService', () => {
     await expect(paymentAdminService.listPayments({ page: 1, pageSize: 10 })).resolves.toBe(result);
   });
 
+  it('does not expose Stripe PaymentIntent identifiers in payment-review details', async () => {
+    repositoryMocks.findPaymentReviewBooking.mockResolvedValue({
+      id: 'booking-id',
+      payments: [
+        {
+          id: 'payment-id',
+          provider: 'stripe',
+          status: 'SUCCEEDED',
+          amount: 5000,
+          currency: 'usd',
+          stripePaymentIntentId: 'pi_secret_reference',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const result = await paymentAdminService.getPaymentReviewBooking('booking-id');
+
+    expect(result.payments[0]).not.toHaveProperty('stripePaymentIntentId');
+    expect(result.payments[0]).toMatchObject({ id: 'payment-id', status: 'SUCCEEDED' });
+  });
+
+  it('retries an already-pending refund with the same Stripe idempotency key', async () => {
+    repositoryMocks.claimFullRefund.mockResolvedValue({
+      kind: 'ALREADY_PENDING',
+      booking: { id: 'booking-id' },
+      paymentId: 'payment-id',
+      paymentIntentId: 'pi_test',
+    });
+    gatewayMocks.createFullRefund.mockResolvedValue({ id: 're_test', status: 'pending' });
+
+    await paymentAdminService.requestFullRefund(
+      'booking-id',
+      'another-admin-id',
+      'retrying the previous refund request',
+    );
+
+    expect(gatewayMocks.createFullRefund).toHaveBeenCalledWith(
+      'pi_test',
+      { bookingId: 'booking-id', paymentId: 'payment-id' },
+      'admin-booking-refund-booking-id',
+    );
+    expect(repositoryMocks.claimFullRefund).toHaveBeenCalledOnce();
+  });
+
   it('does not call Stripe when booking is not in PAYMENT_REVIEW', async () => {
     repositoryMocks.claimFullRefund.mockResolvedValue({ kind: 'NOT_REVIEWABLE' });
 
