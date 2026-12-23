@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
+import { getExponentialBackoffMs } from '../../utils/backoff.util.js';
 import type { ClaimedNotification, EnqueueNotificationInput } from './notification.interface.js';
 
 const MAX_ATTEMPTS = 7;
@@ -134,7 +135,7 @@ export class NotificationRepository {
     now: Date,
   ): Promise<boolean> {
     const dead = attempts >= MAX_ATTEMPTS;
-    const backoffMs = Math.min(15 * 60_000 * 2 ** Math.max(attempts - 1, 0), 6 * 60 * 60_000);
+    const backoffMs = getExponentialBackoffMs(attempts, 15 * 60_000, 6 * 60 * 60_000);
     const result = await prisma.notificationOutbox.updateMany({
       where: { id, status: 'PROCESSING', lockedAt },
       data: {
