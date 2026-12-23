@@ -1,5 +1,6 @@
 import { Prisma, type EventStatus } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
+import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
 import type {
   CreateEventInput,
   OrganizerEventListQuery,
@@ -139,7 +140,7 @@ export class EventRepository {
           : { title: query.sortOrder };
     const orderBy: Prisma.EventOrderByWithRelationInput[] = [primaryOrder, { id: 'asc' }];
 
-    const skip = (query.page - 1) * query.pageSize;
+    const skip = getPaginationOffset(query.page, query.pageSize);
 
     const [data, totalItems] = await prisma.$transaction(
       [
@@ -159,12 +160,7 @@ export class EventRepository {
 
     return {
       data,
-      meta: {
-        page: query.page,
-        pageSize: query.pageSize,
-        totalItems,
-        totalPages: Math.ceil(totalItems / query.pageSize),
-      },
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
     };
   }
 
@@ -173,7 +169,7 @@ export class EventRepository {
       organizerId,
     };
 
-    const skip = (query.page - 1) * query.pageSize;
+    const skip = getPaginationOffset(query.page, query.pageSize);
 
     const [data, totalItems] = await prisma.$transaction([
       prisma.event.findMany({
@@ -188,12 +184,7 @@ export class EventRepository {
 
     return {
       data,
-      meta: {
-        page: query.page,
-        pageSize: query.pageSize,
-        totalItems,
-        totalPages: Math.ceil(totalItems / query.pageSize),
-      },
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
     };
   }
 
