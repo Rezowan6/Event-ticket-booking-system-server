@@ -3,6 +3,7 @@ import { prisma } from '../../database/prisma.js';
 import type {
   CreateEventInput,
   OrganizerEventListQuery,
+  PublicEventListQuery,
   UpdateEventInput,
 } from './event.interface.js';
 
@@ -30,8 +31,26 @@ const eventSelect = {
   },
 } satisfies Prisma.EventSelect;
 
+const publicEventSelect = {
+  id: true,
+  title: true,
+  slug: true,
+  category: true,
+  description: true,
+  venue: true,
+  city: true,
+  startsAt: true,
+  endsAt: true,
+  timezone: true,
+  imageUrl: true,
+} satisfies Prisma.EventSelect;
+
 export type EventRecord = Prisma.EventGetPayload<{
   select: typeof eventSelect;
+}>;
+
+export type PublicEventRecord = Prisma.EventGetPayload<{
+  select: typeof publicEventSelect;
 }>;
 
 export type EventMutationResult =
@@ -68,6 +87,82 @@ export class EventRepository {
       },
       select: eventSelect,
     });
+  }
+
+  async listPublicEvents(query: PublicEventListQuery) {
+    const now = new Date();
+    const where: Prisma.EventWhereInput = {
+      status: 'PUBLISHED',
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.city
+        ? { city: { equals: query.city, mode: 'insensitive' } }
+        : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { title: { contains: query.search, mode: 'insensitive' } },
+              { description: { contains: query.search, mode: 'insensitive' } },
+              { venue: { contains: query.search, mode: 'insensitive' } },
+              { city: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(query.from || query.to
+        ? {
+            startsAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+      ...(query.availableOnly
+        ? {
+            ticketTypes: {
+              some: {
+                isActive: true,
+                availableQuantity: { gt: 0 },
+                AND: [
+                  { OR: [{ salesStartAt: null }, { salesStartAt: { lte: now } }] },
+                  { OR: [{ salesEndAt: null }, { salesEndAt: { gte: now } }] },
+                ],
+              },
+            },
+          }
+        : {}),
+    };
+
+    const orderBy: Prisma.EventOrderByWithRelationInput[] = [
+      { [query.sortBy]: query.sortOrder },
+      { id: 'asc' },
+    ];
+
+    const skip = (query.page - 1) * query.pageSize;
+
+    const [data, totalItems] = await prisma.$transaction(
+      [
+        prisma.event.findMany({
+          where,
+          select: publicEventSelect,
+          orderBy,
+          skip,
+          take: query.pageSize,
+        }),
+        prisma.event.count({ where }),
+      ],
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
+
+    return {
+      data,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        totalItems,
+        totalPages: Math.ceil(totalItems / query.pageSize),
+      },
+    };
   }
 
   async listOrganizerEvents(organizerId: string, query: OrganizerEventListQuery) {
