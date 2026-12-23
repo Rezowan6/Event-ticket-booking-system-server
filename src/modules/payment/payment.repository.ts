@@ -218,6 +218,7 @@ export class PaymentRepository {
   }
 
   async listStripeReconciliationCandidates(
+    now: Date,
     staleBefore: Date,
     batchSize: number,
   ) {
@@ -226,17 +227,21 @@ export class PaymentRepository {
         status: 'PENDING',
         checkoutCreationStartedAt: { not: null },
         booking: { is: { status: 'PENDING_PAYMENT' } },
-        OR: [
+        AND: [
           {
-            stripeCheckoutSessionId: { not: null },
             OR: [
-              { stripeReconciledAt: null },
-              { stripeReconciledAt: { lte: staleBefore } },
+              { stripeCheckoutSessionId: { not: null } },
+              {
+                stripeCheckoutSessionId: null,
+                checkoutCreationStartedAt: { lte: staleBefore },
+              },
             ],
           },
           {
-            stripeCheckoutSessionId: null,
-            checkoutCreationStartedAt: { lte: staleBefore },
+            OR: [
+              { stripeReconciliationNextAt: null },
+              { stripeReconciliationNextAt: { lte: now } },
+            ],
           },
         ],
       },
@@ -246,6 +251,7 @@ export class PaymentRepository {
         stripeCheckoutSessionId: true,
         checkoutCreationStartedAt: true,
         checkoutExpiresAt: true,
+        stripeReconciliationAttempts: true,
         booking: {
           select: {
             buyerId: true,
@@ -253,15 +259,36 @@ export class PaymentRepository {
           },
         },
       },
-      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ stripeReconciliationNextAt: 'asc' }, { updatedAt: 'asc' }, { id: 'asc' }],
       take: batchSize,
     });
   }
 
-  async markStripeReconciled(paymentId: string, now: Date): Promise<void> {
+  async markStripeReconciled(
+    paymentId: string,
+    now: Date,
+    nextAt: Date,
+  ): Promise<void> {
     await prisma.payment.updateMany({
       where: { id: paymentId, status: 'PENDING' },
-      data: { stripeReconciledAt: now },
+      data: {
+        stripeReconciledAt: now,
+        stripeReconciliationAttempts: 0,
+        stripeReconciliationNextAt: nextAt,
+      },
+    });
+  }
+
+  async markStripeReconciliationFailed(
+    paymentId: string,
+    nextAt: Date,
+  ): Promise<void> {
+    await prisma.payment.updateMany({
+      where: { id: paymentId, status: 'PENDING' },
+      data: {
+        stripeReconciliationAttempts: { increment: 1 },
+        stripeReconciliationNextAt: nextAt,
+      },
     });
   }
 
