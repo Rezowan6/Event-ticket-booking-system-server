@@ -45,7 +45,7 @@ import { paymentService } from '../src/modules/payment/payment.service.js';
 
 const fixedNow = new Date('2026-12-23T12:00:00.000Z');
 const bookingCreatedAt = new Date('2026-12-23T11:59:00.000Z');
-const sessionExpiresAt = new Date('2026-12-23T13:04:00.000Z');
+const sessionExpiresAt = new Date('2026-12-23T13:05:00.000Z');
 const sessionExpiresSeconds = Math.floor(sessionExpiresAt.getTime() / 1000);
 
 const checkoutContext = {
@@ -77,6 +77,7 @@ const checkoutContext = {
       stripeCheckoutSessionUrl: null,
       stripePaymentIntentId: null,
       checkoutCreationStartedAt: null,
+      checkoutExpiresAt: null,
     },
   ],
 };
@@ -102,7 +103,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     vi.resetAllMocks();
     stripeMocks.getStripeClient.mockReturnValue({});
     repositoryMocks.findCheckoutContext.mockResolvedValue(checkoutContext);
-    repositoryMocks.beginCheckoutSessionCreation.mockResolvedValue(true);
+    repositoryMocks.beginCheckoutSessionCreation.mockResolvedValue(sessionExpiresAt);
     repositoryMocks.persistCheckoutSession.mockResolvedValue(undefined);
     stripeMocks.createCheckoutSession.mockResolvedValue(stripeSession);
     stripeMocks.expireCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'expired' });
