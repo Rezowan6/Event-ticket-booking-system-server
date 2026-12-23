@@ -218,7 +218,31 @@ export class StripeWebhookRepository {
       return 'AWAITING_ASYNC_PAYMENT';
     }
 
-    if (payment.status === 'SUCCEEDED') return 'PAYMENT_CONFIRMED';
+    if (payment.status === 'SUCCEEDED') {
+      if (payment.booking.status === 'CONFIRMED') return 'PAYMENT_CONFIRMED';
+      if (payment.booking.status === 'PENDING_PAYMENT') {
+        await this.releaseReservedInventory(tx, payment.booking.items);
+        await tx.booking.update({
+          where: { id: payment.booking.id },
+          data: {
+            status: 'PAYMENT_REVIEW',
+            paymentReviewReason: 'PAYMENT_STATE_INCONSISTENT',
+            paymentReviewAt: now,
+            paymentReviewResolvedAt: null,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: null,
+            action: 'PAYMENT_STATE_REQUIRES_REVIEW',
+            entityType: 'BOOKING',
+            entityId: payment.booking.id,
+            metadata: { paymentId: payment.id, stripeEventId: event.id },
+          },
+        });
+      }
+      return 'PAYMENT_REVIEW';
+    }
 
     return this.confirmOrReviewPayment(tx, payment, now);
   }
@@ -241,7 +265,12 @@ export class StripeWebhookRepository {
       return 'PAYMENT_REVIEW';
     }
 
-    if (booking.status === 'PENDING_PAYMENT' && booking.holdExpiresAt && booking.holdExpiresAt > now) {
+    if (
+      payment.status === 'PENDING' &&
+      booking.status === 'PENDING_PAYMENT' &&
+      booking.holdExpiresAt &&
+      booking.holdExpiresAt > now
+    ) {
       if (booking.items.length === 0) {
         throw new Error('Cannot fulfill a booking without booking items');
       }
