@@ -4,6 +4,8 @@ import { stripeReconciliationService } from '../modules/payment/gateways/stripe/
 import { env } from '../configs/env.js';
 import { logger } from '../utils/logger.js';
 
+const MAX_BOOKING_EXPIRY_BATCH_SIZE = 10;
+
 let interval: NodeJS.Timeout | null = null;
 let activeRun: Promise<void> | null = null;
 
@@ -29,7 +31,10 @@ async function runCycle(): Promise<void> {
 
   activeRun = Promise.all([
     runTask('booking-hold-expiry', () =>
-      bookingService.expirePendingBookings(new Date(), env.JOB_BATCH_SIZE),
+      bookingService.expirePendingBookings(
+        new Date(),
+        Math.min(env.JOB_BATCH_SIZE, MAX_BOOKING_EXPIRY_BATCH_SIZE),
+      ),
     ),
     runTask('stripe-checkout-reconciliation', () =>
       stripeReconciliationService.reconcileDuePayments(new Date(), env.JOB_BATCH_SIZE),
