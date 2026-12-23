@@ -87,14 +87,15 @@ Event list default is `page=1`, `pageSize=12`, maximum pageSize 50. Sorting is a
 
 Never send price, unitPrice, totalAmount, currency, buyerId, organizerId, bookingStatus, or paymentStatus. Server computes price and reserves inventory from the database.
 
-Phase 10 reservation response `data` (before Stripe Checkout is integrated):
+Phase 11 booking + Stripe Checkout response `data`:
 
 ```ts
 interface CreateBookingResponse {
   bookingId: string;
   bookingCode: string;
   status: BookingStatus;
-  holdExpiresAt: string | null;
+  holdExpiresAt: string;
+  checkoutUrl: string;
   totalAmount: number;
   currency: string;
   items: Array<{
@@ -110,7 +111,7 @@ interface CreateBookingResponse {
 }
 ```
 
-Phase 10 does not return a fake `checkoutUrl` and does not mark a booking paid. Phase 11 will add a verified Stripe-hosted `checkoutUrl` to the successful response after creating a Checkout Session. The raw Stripe session ID is not exposed to the browser. Same idempotency key + same canonical payload returns the existing booking; different payload with the same key conflicts. The server stores a SHA-256 request fingerprint alongside the unique buyer/key pair.
+The server creates a Stripe-hosted Checkout Session after the booking reservation commits. The response includes the verified HTTPS `checkoutUrl` and Stripe-aligned `holdExpiresAt`; raw Stripe Session IDs and PaymentIntent IDs are never exposed to the browser. First creation returns HTTP 201; a safe idempotent replay returns HTTP 200 and the same stored Checkout URL. The browser must redirect to `checkoutUrl`; opening the success URL does not confirm payment. Only Phase 12's verified webhook can mark Payment `SUCCEEDED` and Booking `CONFIRMED`. The server stores a SHA-256 request fingerprint alongside the unique buyer/key pair. Stripe Checkout creation uses a deterministic idempotency key derived from the internal Payment ID; ambiguous network failures retain the hold for a safe retry, while definitive invalid/authentication/permission failures release the reservation.
 
 | Method | Route | Access / contract |
 |---|---|---|
