@@ -1,6 +1,7 @@
 import { env } from '../../../../configs/env.js';
 import { logger } from '../../../../utils/logger.js';
 import { getExponentialBackoffMs } from '../../../../utils/backoff.util.js';
+import { IDEMPOTENCY_RETRY_WINDOW_MS } from '../../../../utils/idempotency.util.js';
 import { paymentService } from '../../payment.service.js';
 import { paymentRepository } from '../../payment.repository.js';
 import { stripeGateway } from './stripe.gateway.js';
@@ -27,7 +28,7 @@ export class StripeReconciliationService {
       try {
         if (!candidate.stripeCheckoutSessionId) {
           const idempotencyRetryCutoff = new Date(
-            candidate.checkoutCreationStartedAt!.getTime() + 23 * 60 * 60_000,
+            candidate.checkoutCreationStartedAt!.getTime() + IDEMPOTENCY_RETRY_WINDOW_MS,
           );
 
           if (now >= idempotencyRetryCutoff) {
