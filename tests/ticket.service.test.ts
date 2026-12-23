@@ -30,7 +30,9 @@ describe('TicketService', () => {
     vi.resetAllMocks();
   });
 
-  it('returns only the attendee ticket list and exposes QR payload for active paid tickets', async () => {
+  it(
+    'returns only the attendee ticket list and exposes QR payload for active paid tickets',
+    async () => {
     repositoryMocks.listMine.mockResolvedValue({
       data: [paidActiveTicket],
       meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 },
