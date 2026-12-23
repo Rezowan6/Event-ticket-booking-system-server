@@ -1124,13 +1124,17 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 
 **কাজ:**
 - TicketType module-এর repository/service/controller/routes/validation।
-- Create/update/list/deactivate/delete policy।
-- Price integer minor units, currency validation।
-- Quantity invariant, sales start/end, active flag।
-- Event owner ছাড়া ticket type change reject।
-- Reserved/sold quantity থাকা অবস্থায় invalid capacity decrease reject।
+- Create/update/list/deactivate/delete policy; public listing-এ শুধু published event-এর active ও sales-window-valid tier।
+- Organizer নিজের event-এর সব tier (inactive-সহ) দেখতে পারবে।
+- Price integer minor units, 3-letter currency validation; একই Event-এর সব TicketType-এ একই currency enforce।
+- Quantity invariant: `totalQuantity = availableQuantity + reservedQuantity + soldQuantity`; inventory counters client update করতে পারবে না।
+- Sales window event start-এর পরে extend করা যাবে না; invalid window reject।
+- Event owner ছাড়া ticket type change reject; ownership query-তেই enforce।
+- Reserved/sold বা booking history থাকলে delete না করে deactivate; history না থাকলে hard delete।
+- TicketType create/update/deactivate/delete audit log।
+- Serializable transaction conflict safe error mapping; reusable Prisma error utility reuse।
 
-**Acceptance:** TicketType CRUD full; historical ticket snapshot stable; inventory negative/over-capacity হয় না।
+**Acceptance:** TicketType CRUD full; historical BookingItem price/name snapshot অপরিবর্তিত থাকে; inventory negative/over-capacity হয় না; currency mismatch reject হয়।
 
 ### Phase 9 — Public Event Search / Filter / Sort / Pagination
 
