@@ -111,6 +111,8 @@ const attendeePaymentSelect = {
   },
 } satisfies Prisma.PaymentSelect;
 
+class CheckoutClaimLostError extends Error {}
+
 export class PaymentRepository {
   async listMine(buyerId: string, query: PaymentListQuery) {
     const where: Prisma.PaymentWhereInput = {
@@ -157,9 +159,10 @@ export class PaymentRepository {
     successUrl: string;
     cancelUrl: string;
   }): Promise<Date | null> {
-    return prisma.$transaction(
-      async (tx) => {
-        const currentPayment = await tx.payment.findUnique({
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const currentPayment = await tx.payment.findUnique({
           where: { id: input.paymentId },
           select: {
             status: true,
@@ -209,14 +212,22 @@ export class PaymentRepository {
           },
         });
 
-        return payment.count === 1 ? checkoutExpiresAt : null;
-      },
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        maxWait: 5_000,
-        timeout: 10_000,
-      },
-    );
+          if (payment.count !== 1) {
+            throw new CheckoutClaimLostError('Checkout payment claim was lost');
+          }
+
+          return checkoutExpiresAt;
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          maxWait: 5_000,
+          timeout: 10_000,
+        },
+      );
+    } catch (error) {
+      if (error instanceof CheckoutClaimLostError) return null;
+      throw error;
+    }
   }
 
   async listStripeReconciliationCandidates(
