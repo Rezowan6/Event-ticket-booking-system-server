@@ -46,6 +46,46 @@ describe('StripeWebhookRepository event ledger', () => {
     prismaMocks.isPrismaError.mockReturnValue(false);
   });
 
+  it('routes reconciled completed Sessions through the same idempotent webhook processor', async () => {
+    const now = new Date('2026-12-23T12:00:00.000Z');
+    const session = {
+      id: 'cs_test_reconcile',
+      status: 'complete',
+      payment_status: 'paid',
+      livemode: false,
+    } as Stripe.Checkout.Session;
+    const processSpy = vi
+      .spyOn(stripeWebhookRepository, 'processEvent')
+      .mockResolvedValue({ duplicate: false, outcome: 'PAYMENT_CONFIRMED' });
+
+    const result = await stripeWebhookRepository.reconcileCheckoutSession(session, now);
+
+    expect(result).toEqual({ duplicate: false, outcome: 'PAYMENT_CONFIRMED' });
+    expect(processSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'reconcile_cs_test_reconcile_complete_paid',
+        type: 'checkout.session.completed',
+        livemode: false,
+      }),
+      now,
+    );
+    processSpy.mockRestore();
+  });
+
+  it('does not synthesize webhook events for an open Checkout Session', async () => {
+    const processSpy = vi.spyOn(stripeWebhookRepository, 'processEvent');
+    const result = await stripeWebhookRepository.reconcileCheckoutSession({
+      id: 'cs_test_open',
+      status: 'open',
+      payment_status: 'unpaid',
+      livemode: false,
+    } as Stripe.Checkout.Session);
+
+    expect(result).toEqual({ duplicate: false, outcome: 'IGNORED' });
+    expect(processSpy).not.toHaveBeenCalled();
+    processSpy.mockRestore();
+  });
+
   it('records unknown signed event types as processed without mutating payment state', async () => {
     const result = await stripeWebhookRepository.processEvent(event);
 
