@@ -31,6 +31,12 @@ export type TicketTypeDeleteResult =
 
 export class TicketTypeRepository {
   async listPublicByEvent(eventId: string) {
+    const event = await prisma.event.findFirst({
+      where: { id: eventId, status: 'PUBLISHED' },
+      select: { id: true },
+    });
+    if (!event) return null;
+
     const now = new Date();
     return prisma.ticketType.findMany({
       where: {
