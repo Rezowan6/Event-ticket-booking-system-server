@@ -157,7 +157,7 @@ export class PaymentService {
     } catch (error) {
       if (stripeGateway.isDefinitiveRequestError(error)) {
         try {
-          await bookingRepository.cancelPendingBooking(booking.id, buyerId);
+          await bookingRepository.failPendingBookingCheckout(booking.id, buyerId);
         } catch (compensationError) {
           logger.error(
             { err: compensationError, bookingId, paymentId: payment.id },
