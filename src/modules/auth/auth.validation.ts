@@ -37,3 +37,4 @@ export const googleLoginBodySchema = z.object({
 
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
+export type GoogleLoginBody = z.infer<typeof googleLoginBodySchema>;
