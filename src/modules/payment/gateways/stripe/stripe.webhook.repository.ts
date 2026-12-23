@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import Stripe from 'stripe';
+import { env } from '../../../../configs/env.js';
 import { prisma } from '../../../../database/prisma.js';
 import { isPrismaError } from '../../../../utils/prisma.util.js';
 
@@ -132,7 +133,7 @@ export class StripeWebhookRepository {
 
   private expectedLiveMode(): boolean {
     // Stripe event livemode is checked against the key mode by the webhook service.
-    return false;
+    return env.STRIPE_MODE === 'live';
   }
 
   private async processCheckoutSessionEvent(
@@ -162,6 +163,7 @@ export class StripeWebhookRepository {
       payment.amount !== session.amount_total ||
       payment.currency.toLowerCase() !== (session.currency ?? '').toLowerCase() ||
       session.mode !== 'payment' ||
+      session.livemode !== (env.STRIPE_MODE === 'live') ||
       (payment.stripeCheckoutSessionId !== null &&
         payment.stripeCheckoutSessionId !== session.id) ||
       (payment.stripePaymentIntentId !== null &&
@@ -198,7 +200,7 @@ export class StripeWebhookRepository {
     });
 
     if (event.type === 'checkout.session.expired') {
-      return this.expirePendingBooking(tx, payment, now, 'Stripe Checkout Session expired');
+      return this.expirePendingBooking(tx, payment, 'Stripe Checkout Session expired');
     }
 
     if (event.type === 'checkout.session.async_payment_failed') {
@@ -341,7 +343,6 @@ export class StripeWebhookRepository {
   private async expirePendingBooking(
     tx: Prisma.TransactionClient,
     payment: PaymentWithBooking,
-    now: Date,
     reason: string,
   ): Promise<WebhookOutcome> {
     const booking = payment.booking;
