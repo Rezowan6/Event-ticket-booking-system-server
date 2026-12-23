@@ -46,6 +46,7 @@ const checkoutContextSelect = {
       stripeCheckoutSessionId: true,
       stripeCheckoutSessionUrl: true,
       stripePaymentIntentId: true,
+      checkoutCreationStartedAt: true,
     },
   },
 } satisfies Prisma.BookingSelect;
@@ -74,25 +75,49 @@ export class PaymentRepository {
     });
   }
 
-  async extendBookingHold(
-    bookingId: string,
-    buyerId: string,
-    now: Date,
-    expiresAt: Date,
-  ): Promise<boolean> {
-    const result = await prisma.booking.updateMany({
-      where: {
-        id: bookingId,
-        buyerId,
-        status: 'PENDING_PAYMENT',
-        holdExpiresAt: { gt: now },
-      },
-      data: {
-        holdExpiresAt: expiresAt,
-      },
-    });
+  async beginCheckoutSessionCreation(input: {
+    bookingId: string;
+    buyerId: string;
+    paymentId: string;
+    now: Date;
+    expiresAt: Date;
+  }): Promise<boolean> {
+    return prisma.$transaction(
+      async (tx) => {
+        const booking = await tx.booking.updateMany({
+          where: {
+            id: input.bookingId,
+            buyerId: input.buyerId,
+            status: 'PENDING_PAYMENT',
+            holdExpiresAt: { gt: input.now },
+          },
+          data: {
+            holdExpiresAt: input.expiresAt,
+          },
+        });
 
-    return result.count === 1;
+        if (booking.count !== 1) return false;
+
+        const payment = await tx.payment.updateMany({
+          where: {
+            id: input.paymentId,
+            bookingId: input.bookingId,
+            status: 'PENDING',
+            stripeCheckoutSessionId: null,
+          },
+          data: {
+            checkoutCreationStartedAt: input.now,
+          },
+        });
+
+        return payment.count === 1;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 5_000,
+        timeout: 10_000,
+      },
+    );
   }
 
   async persistCheckoutSession(input: PersistStripeCheckoutInput): Promise<void> {
