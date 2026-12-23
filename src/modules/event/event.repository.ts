@@ -39,7 +39,8 @@ export type EventMutationResult =
   | { kind: 'INVALID_STATE'; status: EventStatus }
   | { kind: 'HAS_HISTORY' }
   | { kind: 'HAS_ACTIVE_BOOKINGS' }
-  | { kind: 'UPDATED'; event: EventRecord };
+  | { kind: 'UPDATED'; event: EventRecord }
+  | { kind: 'DELETED' };
 
 export class EventRepository {
   create(data: CreateEventInput & { organizerId: string; slug: string }) {
@@ -224,7 +225,11 @@ export class EventRepository {
         },
       });
 
-      if (activeBookingItems > 0) {
+      const issuedTicketCount = await tx.issuedTicket.count({
+        where: { eventId },
+      });
+
+      if (activeBookingItems > 0 || issuedTicketCount > 0) {
         return { kind: 'HAS_ACTIVE_BOOKINGS' };
       }
 
@@ -312,13 +317,7 @@ export class EventRepository {
           },
         });
 
-        return {
-          kind: 'UPDATED',
-          event: {
-            id: eventId,
-            deleted: true,
-          } as unknown as EventRecord,
-        };
+        return { kind: 'DELETED' };
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,

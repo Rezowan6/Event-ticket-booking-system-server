@@ -114,7 +114,7 @@ export class EventService {
   async updateEvent(
     eventId: string,
     organizerId: string,
-    input: UpdateEventInput & {
+    input: Omit<UpdateEventInput, 'startsAt' | 'endsAt'> & {
       startsAt?: string;
       endsAt?: string;
     },
@@ -207,6 +207,10 @@ export class EventService {
 
     if (result.kind === 'HAS_HISTORY') {
       throw ApiError.conflict('Event has historical bookings or tickets and cannot be deleted');
+    }
+
+    if (result.kind === 'DELETED') {
+      return { deleted: true, eventId };
     }
 
     return { deleted: true, eventId };
