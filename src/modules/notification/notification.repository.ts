@@ -108,10 +108,10 @@ export class NotificationRepository {
     attempts: number,
     errorMessage: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const dead = attempts >= MAX_ATTEMPTS;
     const backoffMs = Math.min(15 * 60_000 * 2 ** Math.max(attempts - 1, 0), 6 * 60 * 60_000);
-    await prisma.notificationOutbox.updateMany({
+    const result = await prisma.notificationOutbox.updateMany({
       where: { id, status: 'PROCESSING', lockedAt },
       data: {
         status: dead ? 'DEAD' : 'PENDING',
@@ -120,6 +120,7 @@ export class NotificationRepository {
         lastError: errorMessage.slice(0, 500),
       },
     });
+    return dead && result.count === 1;
   }
 }
 
