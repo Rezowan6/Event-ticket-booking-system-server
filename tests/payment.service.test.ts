@@ -155,6 +155,33 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     );
   });
 
+  it('reuses persisted success and cancel URLs instead of current frontend configuration', async () => {
+    const persistedSuccessUrl =
+      'https://previous-client.example/checkout/success?bookingId=booking-id&session_id={CHECKOUT_SESSION_ID}';
+    const persistedCancelUrl =
+      'https://previous-client.example/checkout/cancel?bookingId=booking-id';
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      payments: [
+        {
+          ...checkoutContext.payments[0],
+          checkoutSuccessUrl: persistedSuccessUrl,
+          checkoutCancelUrl: persistedCancelUrl,
+        },
+      ],
+    });
+
+    await paymentService.createCheckoutForBooking('booking-id', 'buyer-id');
+
+    expect(stripeMocks.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        successUrl: persistedSuccessUrl,
+        cancelUrl: persistedCancelUrl,
+      }),
+      'booking-checkout-payment-id',
+    );
+  });
+
   it('returns a previously persisted Checkout URL without creating another Stripe Session', async () => {
     repositoryMocks.findCheckoutContext.mockResolvedValue({
       ...checkoutContext,
