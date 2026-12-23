@@ -38,9 +38,11 @@ const attendeeTicketSelect = {
           totalAmount: true,
           currency: true,
           payments: {
+            where: { status: 'SUCCEEDED' },
+            where: { status: 'SUCCEEDED' },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: 1,
-            select: { status: true, amount: true, currency: true },
+            select: { status: true },
           },
         },
       },
@@ -178,7 +180,6 @@ export class TicketRepository {
           select: {
             id: true,
             status: true,
-            ownerId: true,
             bookingItem: {
               select: {
                 ticketNameSnapshot: true,
@@ -214,7 +215,16 @@ export class TicketRepository {
             id: ticket.id,
             eventId: input.eventId,
             status: 'ACTIVE',
-            bookingItem: { is: { booking: { is: { status: 'CONFIRMED' } } } },
+            bookingItem: {
+              is: {
+                booking: {
+                  is: {
+                    status: 'CONFIRMED',
+                    payments: { some: { status: 'SUCCEEDED' } },
+                  },
+                },
+              },
+            },
           },
           data: {
             status: 'USED',
