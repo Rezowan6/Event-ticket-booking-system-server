@@ -76,7 +76,11 @@ describe('PaymentRepository immutable Checkout request snapshot', () => {
         successUrl: 'https://new-client.example/checkout/success',
         cancelUrl: 'https://new-client.example/checkout/cancel',
       }),
-    ).resolves.toBe(persistedExpiry);
+    ).resolves.toEqual({
+      expiresAt: persistedExpiry,
+      successUrl: persistedSuccessUrl,
+      cancelUrl: persistedCancelUrl,
+    });
 
     expect(prismaMocks.updateBooking).toHaveBeenCalledWith(
       expect.objectContaining({
