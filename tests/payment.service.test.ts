@@ -15,6 +15,8 @@ const bookingRepositoryMocks = vi.hoisted(() => ({
 const stripeMocks = vi.hoisted(() => ({
   getStripeClient: vi.fn(),
   createCheckoutSession: vi.fn(),
+  expireCheckoutSession: vi.fn(),
+  retrieveCheckoutSession: vi.fn(),
   isDefinitiveRequestError: vi.fn(),
 }));
 
@@ -33,6 +35,8 @@ vi.mock('../src/modules/payment/gateways/stripe/stripe.client.js', () => ({
 vi.mock('../src/modules/payment/gateways/stripe/stripe.gateway.js', () => ({
   stripeGateway: {
     createCheckoutSession: stripeMocks.createCheckoutSession,
+    expireCheckoutSession: stripeMocks.expireCheckoutSession,
+    retrieveCheckoutSession: stripeMocks.retrieveCheckoutSession,
     isDefinitiveRequestError: stripeMocks.isDefinitiveRequestError,
   },
 }));
@@ -100,6 +104,9 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     repositoryMocks.extendBookingHold.mockResolvedValue(true);
     repositoryMocks.persistCheckoutSession.mockResolvedValue(undefined);
     stripeMocks.createCheckoutSession.mockResolvedValue(stripeSession);
+    stripeMocks.expireCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'expired' });
+    stripeMocks.retrieveCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'open' });
+    bookingRepositoryMocks.cancelPendingBooking.mockResolvedValue({ kind: 'UPDATED', booking: { id: 'booking-id', status: 'CANCELLED' } });
     stripeMocks.isDefinitiveRequestError.mockReturnValue(false);
   });
 
@@ -195,6 +202,66 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     await expect(paymentService.createCheckoutForBooking('booking-id', 'buyer-id'))
       .rejects.toMatchObject({ statusCode: 503 });
     expect(bookingRepositoryMocks.failPendingBookingCheckout).not.toHaveBeenCalled();
+  });
+
+  it('expires the Stripe Session before releasing inventory on attendee cancellation', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: sessionExpiresAt,
+      payments: [{
+        ...checkoutContext.payments[0],
+        stripeCheckoutSessionId: 'cs_test_session',
+        stripeCheckoutSessionUrl: stripeSession.url,
+      }],
+    });
+
+    const result = await paymentService.cancelCheckoutForBooking('booking-id', 'buyer-id');
+
+    expect(stripeMocks.expireCheckoutSession).toHaveBeenCalledWith('cs_test_session');
+    expect(bookingRepositoryMocks.cancelPendingBooking).toHaveBeenCalledWith(
+      'booking-id',
+      'buyer-id',
+    );
+    expect(result.status).toBe('CANCELLED');
+  });
+
+  it('does not release inventory when Stripe reports the Session is already complete', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: sessionExpiresAt,
+      payments: [{
+        ...checkoutContext.payments[0],
+        stripeCheckoutSessionId: 'cs_test_session',
+        stripeCheckoutSessionUrl: stripeSession.url,
+      }],
+    });
+    stripeMocks.expireCheckoutSession.mockRejectedValue(new Error('Session is complete'));
+    stripeMocks.retrieveCheckoutSession.mockResolvedValue({
+      ...stripeSession,
+      status: 'complete',
+    });
+
+    await expect(paymentService.cancelCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 409 });
+    expect(bookingRepositoryMocks.cancelPendingBooking).not.toHaveBeenCalled();
+  });
+
+  it('does not release inventory when Stripe Session state cannot be determined', async () => {
+    repositoryMocks.findCheckoutContext.mockResolvedValue({
+      ...checkoutContext,
+      holdExpiresAt: sessionExpiresAt,
+      payments: [{
+        ...checkoutContext.payments[0],
+        stripeCheckoutSessionId: 'cs_test_session',
+        stripeCheckoutSessionUrl: stripeSession.url,
+      }],
+    });
+    stripeMocks.expireCheckoutSession.mockRejectedValue(new Error('Stripe unavailable'));
+    stripeMocks.retrieveCheckoutSession.mockRejectedValue(new Error('Stripe unavailable'));
+
+    await expect(paymentService.cancelCheckoutForBooking('booking-id', 'buyer-id'))
+      .rejects.toMatchObject({ statusCode: 503 });
+    expect(bookingRepositoryMocks.cancelPendingBooking).not.toHaveBeenCalled();
   });
 
   it('rejects an unexpected Checkout URL host', async () => {
