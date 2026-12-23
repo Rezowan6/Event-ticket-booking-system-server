@@ -107,6 +107,21 @@ export class StripeGateway {
   }
 
   isDefinitiveRequestError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : '';
+    const code =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof error.code === 'string'
+        ? error.code.toLowerCase()
+        : '';
+
+    // Stripe rejects reusing an idempotency key with changed parameters.
+    // That does not prove the original Checkout Session was never created.
+    if (message.includes('idempotency') || code.includes('idempotency')) {
+      return false;
+    }
+
     return (
       error instanceof Stripe.errors.StripeInvalidRequestError ||
       error instanceof Stripe.errors.StripeAuthenticationError ||
