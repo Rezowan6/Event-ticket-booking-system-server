@@ -17,7 +17,13 @@ export class DashboardRepository {
             ownerId: userId,
             status: 'ACTIVE',
             event: { startsAt: { gt: now }, status: 'PUBLISHED' },
-            bookingItem: { is: { booking: { is: { status: 'CONFIRMED' } } } },
+            bookingItem: {
+              is: {
+                booking: {
+                  is: { status: 'CONFIRMED', payments: { some: { status: 'SUCCEEDED' } } },
+                },
+              },
+            },
           },
         }),
         prisma.payment.groupBy({
