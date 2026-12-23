@@ -199,7 +199,9 @@ export class DashboardRepository {
         refundPendingAmount: 0,
       };
       const amount = item._sum.amount ?? 0;
-      if (item.status === 'SUCCEEDED') totals.grossCapturedAmount += amount;
+      if (item.status === 'SUCCEEDED' || item.status === 'REFUND_PENDING' || item.status === 'REFUNDED') {
+        totals.grossCapturedAmount += amount;
+      }
       if (item.status === 'REFUNDED') totals.refundedAmount += amount;
       if (item.status === 'REFUND_PENDING') totals.refundPendingAmount += amount;
       totalsByCurrency.set(item.currency, totals);
