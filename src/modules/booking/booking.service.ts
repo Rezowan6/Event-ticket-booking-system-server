@@ -32,15 +32,23 @@ export class BookingService {
     }
 
     const now = new Date();
-    const result = await bookingRepository.createHold({
+    let result;
+    try {
+      result = await bookingRepository.createHold({
       buyerId,
       idempotencyKey: keyResult.data,
       requestHash: createBookingRequestHash(input.items),
       bookingCode: generateBookingCode(),
       holdExpiresAt: getBookingHoldExpiresAt(now, env.BOOKING_HOLD_MINUTES),
       now,
-      items: input.items,
-    });
+        items: input.items,
+      });
+    } catch (error) {
+      if (isPrismaError(error, 'P2034')) {
+        throw ApiError.conflict('Booking inventory changed concurrently. Please retry');
+      }
+      throw error;
+    }
 
     if (result.kind === 'BUYER_NOT_FOUND' || result.kind === 'BUYER_NOT_ACTIVE') {
       throw ApiError.unauthorized('Active attendee account required');
