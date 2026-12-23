@@ -132,10 +132,16 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
         paymentId: 'payment-id',
         customerEmail: 'attendee@example.com',
         currency: 'usd',
-        lineItems: [{ name: 'Sample Event — General Admission', unitAmount: 2500, quantity: 1 }],
+        lineItems: [{ name: 'General Admission', unitAmount: 2500, quantity: 1 }],
         expiresAt: sessionExpiresAt,
       }),
       'booking-checkout-payment-id',
+    );
+    expect(repositoryMocks.beginCheckoutSessionCreation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        successUrl: expect.stringContaining('/checkout/success?bookingId=booking-id'),
+        cancelUrl: expect.stringContaining('/checkout/cancel?bookingId=booking-id'),
+      }),
     );
     expect(repositoryMocks.persistCheckoutSession).toHaveBeenCalledWith(
       expect.objectContaining({
