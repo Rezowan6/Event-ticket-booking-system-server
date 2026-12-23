@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { adminPaymentListQuerySchema, adminRefundBodySchema } from '../src/modules/payment/payment.admin.validation.js';
+import {
+  adminPaymentListQuerySchema,
+  adminRefundBodySchema,
+} from '../src/modules/payment/payment.admin.validation.js';
 
 describe('Admin payment validation', () => {
   it('accepts bounded pagination and supported payment filters', () => {
