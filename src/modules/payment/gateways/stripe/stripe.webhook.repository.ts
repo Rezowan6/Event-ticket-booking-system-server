@@ -501,12 +501,16 @@ export class StripeWebhookRepository {
       },
     });
 
-    await tx.payment.updateMany({
-      where: { id: payment.id, status: { not: 'REFUNDED' } },
+    const paid = await tx.payment.updateMany({
+      where: { id: payment.id, status: { in: ['PENDING', 'FAILED'] } },
       data: { status: 'SUCCEEDED', failureReason: null },
     });
 
-    if (review.count === 1) {
+    if (paid.count !== 1 && payment.status !== 'SUCCEEDED') {
+      throw new Error('Payment state changed while recording a late successful payment');
+    }
+
+    if (review.count === 1 || paid.count === 1) {
       await tx.auditLog.create({
         data: {
           actorId: null,
@@ -517,7 +521,7 @@ export class StripeWebhookRepository {
             paymentId: payment.id,
             stripeCheckoutSessionId: payment.stripeCheckoutSessionId,
             previousBookingStatus: booking.status,
-            reason: 'LATE_PAYMENT_AFTER_RELEASE',
+            reason: booking.paymentReviewReason ?? 'LATE_PAYMENT_AFTER_RELEASE',
             amount: payment.amount,
             currency: payment.currency,
           },
