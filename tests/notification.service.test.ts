@@ -85,6 +85,34 @@ describe('NotificationService', () => {
     expect(repositoryMocks.markSent).toHaveBeenCalledWith('outbox-id', lockedAt, expect.any(Date));
   });
 
+  it('sends a refund confirmation only from the verified refund outbox event', async () => {
+    repositoryMocks.claimDue.mockResolvedValue([
+      {
+        id: 'refund-outbox-id',
+        dedupeKey: 'refund-confirmed:booking-id',
+        type: NotificationType.REFUND_CONFIRMED,
+        recipientEmail: 'attendee@example.com',
+        payload: {
+          bookingCode: 'BOOK-123',
+          buyerName: 'Attendee',
+        },
+        attempts: 1,
+        lockedAt,
+      },
+    ]);
+
+    await notificationService.processDueNotifications();
+
+    expect(providerMocks.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'attendee@example.com',
+        idempotencyKey: 'refund-confirmed:booking-id',
+        subject: 'Refund confirmed — BOOK-123',
+        text: expect.stringContaining('BOOK-123'),
+      }),
+    );
+  });
+
   it('records a provider failure for exponential retry without throwing the worker cycle', async () => {
     repositoryMocks.claimDue.mockResolvedValue([
       {
