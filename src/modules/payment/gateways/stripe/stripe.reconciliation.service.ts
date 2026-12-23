@@ -38,8 +38,7 @@ export class StripeReconciliationService {
 
         if (
           session.status === 'open' &&
-          candidate.booking.holdExpiresAt &&
-          candidate.booking.holdExpiresAt <= now
+          (!candidate.booking.holdExpiresAt || candidate.booking.holdExpiresAt <= now)
         ) {
           try {
             session = await stripeGateway.expireCheckoutSession(session.id);
