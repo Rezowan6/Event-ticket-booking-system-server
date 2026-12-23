@@ -357,7 +357,7 @@ export class PaymentService {
       }
     }
 
-    let result;
+    let result: Awaited<ReturnType<typeof bookingRepository.cancelPendingBooking>>;
     try {
       result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
     } catch (error) {
