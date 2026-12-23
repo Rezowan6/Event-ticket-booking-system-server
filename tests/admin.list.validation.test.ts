@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adminEventListQuerySchema } from '../src/modules/event/event.admin.validation.js';
 import { adminBookingListQuerySchema } from '../src/modules/booking/booking.admin.validation.js';
+import { adminPaymentListQuerySchema } from '../src/modules/payment/payment.admin.validation.js';
 
 describe('admin event list query', () => {
   it('applies bounded pagination and deterministic sort defaults', () => {
@@ -44,5 +45,18 @@ describe('admin booking list query', () => {
         to: '2026-12-23T00:00:00.000Z',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('admin payment list query', () => {
+  it('accepts an inclusive minor-unit amount range', () => {
+    expect(adminPaymentListQuerySchema.parse({ minAmount: '1000', maxAmount: '5000' })).toMatchObject({
+      minAmount: 1000,
+      maxAmount: 5000,
+    });
+  });
+
+  it('rejects a reversed amount range', () => {
+    expect(adminPaymentListQuerySchema.safeParse({ minAmount: 5000, maxAmount: 1000 }).success).toBe(false);
   });
 });
