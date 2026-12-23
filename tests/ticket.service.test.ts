@@ -74,7 +74,9 @@ describe('TicketService', () => {
     expect(result.data.every((ticket) => ticket.qrPayload === null)).toBe(true);
   });
 
-  it('returns a private ticket detail with QR payload only when the booking is paid and active', async () => {
+  it(
+    'returns a private ticket detail with QR payload only when the booking is paid and active',
+    async () => {
     repositoryMocks.findMine.mockResolvedValue(paidActiveTicket);
 
     const result = await ticketService.getMyTicket('ticket-id', 'attendee-id');
