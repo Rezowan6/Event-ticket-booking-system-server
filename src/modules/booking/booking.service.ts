@@ -10,6 +10,7 @@ import {
 import { bookingRepository, type CreateBookingRepositoryResult } from './booking.repository.js';
 import type { BookingListQuery, CreateBookingInput } from './booking.interface.js';
 import { idempotencyKeySchema } from './booking.validation.js';
+import { paymentService } from '../payment/payment.service.js';
 
 export class BookingService {
   async createBooking(
@@ -23,6 +24,8 @@ export class BookingService {
         { field: 'Idempotency-Key', message: keyResult.error.issues[0]?.message ?? 'Invalid key' },
       ]);
     }
+
+    paymentService.assertConfigured();
 
     const totalQuantity = input.items.reduce((sum, item) => sum + item.quantity, 0);
     if (!Number.isSafeInteger(totalQuantity) || totalQuantity > env.MAX_TICKETS_PER_BOOKING) {
@@ -85,8 +88,16 @@ export class BookingService {
       if (refreshed) booking = refreshed;
     }
 
+    if (booking.status !== 'PENDING_PAYMENT') {
+      throw ApiError.conflict('Booking is no longer available for payment');
+    }
+
+    const checkout = await paymentService.createCheckoutForBooking(booking.id, buyerId);
+
     return {
       booking,
+      checkoutUrl: checkout.checkoutUrl,
+      checkoutExpiresAt: checkout.checkoutExpiresAt,
       replayed: result.kind === 'REPLAYED',
     };
   }
