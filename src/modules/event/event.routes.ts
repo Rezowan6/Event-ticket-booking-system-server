@@ -5,6 +5,8 @@ import { authorize } from '../../middlewares/authorize.middleware.js';
 import { asyncHandler } from '../../middlewares/asyncHandler.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { eventController } from './event.controller.js';
+import { eventAdminController } from './event.admin.controller.js';
+import { adminEventListQuerySchema } from './event.admin.validation.js';
 import {
   createEventBodySchema,
   eventIdParamsSchema,
@@ -14,14 +16,14 @@ import {
 } from './event.validation.js';
 
 const eventRoutes = Router();
+const adminEventRoutes = Router();
 
-// Public discovery must be registered before the parameterized event detail route.
+// Public discovery routes are registered before parameterized detail routes.
 eventRoutes.get(
   '/events',
   validate({ query: publicEventListQuerySchema }),
   asyncHandler(eventController.listPublicEvents),
 );
-
 eventRoutes.get(
   '/events/:eventId',
   validate({ params: eventIdParamsSchema }),
@@ -36,7 +38,6 @@ eventRoutes.get(
   validate({ query: organizerEventListQuerySchema }),
   asyncHandler(eventController.listOrganizerEvents),
 );
-
 eventRoutes.get(
   '/organizer/events/:eventId',
   authenticate,
@@ -44,7 +45,6 @@ eventRoutes.get(
   validate({ params: eventIdParamsSchema }),
   asyncHandler(eventController.getOrganizerEvent),
 );
-
 eventRoutes.post(
   '/events',
   authenticate,
@@ -52,18 +52,13 @@ eventRoutes.post(
   validate({ body: createEventBodySchema }),
   asyncHandler(eventController.createEvent),
 );
-
 eventRoutes.patch(
   '/events/:eventId',
   authenticate,
   authorize(UserRole.ORGANIZER),
-  validate({
-    params: eventIdParamsSchema,
-    body: updateEventBodySchema,
-  }),
+  validate({ params: eventIdParamsSchema, body: updateEventBodySchema }),
   asyncHandler(eventController.updateEvent),
 );
-
 eventRoutes.post(
   '/events/:eventId/publish',
   authenticate,
@@ -71,7 +66,6 @@ eventRoutes.post(
   validate({ params: eventIdParamsSchema }),
   asyncHandler(eventController.publishEvent),
 );
-
 eventRoutes.post(
   '/events/:eventId/cancel',
   authenticate,
@@ -79,7 +73,6 @@ eventRoutes.post(
   validate({ params: eventIdParamsSchema }),
   asyncHandler(eventController.cancelEvent),
 );
-
 eventRoutes.delete(
   '/events/:eventId',
   authenticate,
@@ -88,4 +81,12 @@ eventRoutes.delete(
   asyncHandler(eventController.deleteEvent),
 );
 
-export { eventRoutes };
+// Platform-wide read-only event view.
+adminEventRoutes.use(authenticate, authorize(UserRole.ADMIN));
+adminEventRoutes.get(
+  '/admin/events',
+  validate({ query: adminEventListQuerySchema }),
+  asyncHandler(eventAdminController.listEvents),
+);
+
+export { eventRoutes, adminEventRoutes };
