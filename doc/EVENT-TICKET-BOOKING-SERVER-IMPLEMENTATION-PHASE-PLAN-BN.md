@@ -390,7 +390,7 @@ TRUST_PROXY=false
 | `User` | `id`, `name`, `email` unique, `passwordHash?`, `role`, `status`, `emailVerifiedAt?`, `createdAt`, `updatedAt` | সব account, role ও active/blocked status। Google-only user-এর passwordHash null হতে পারে। |
 | `OAuthAccount` | `id`, `userId`, `provider`, `providerAccountId`, `createdAt`; unique `(provider, providerAccountId)` | Google identity link; একই Google account duplicate হওয়া আটকাবে। |
 | `RefreshToken` | `id`, `userId`, `tokenHash` unique, `familyId`, `expiresAt`, `revokedAt?`, `replacedByTokenHash?`, timestamps | Hashed refresh-token storage, rotation ও logout/reuse detection। |
-| `Event` | `id`, `organizerId`, `title`, `slug` unique, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, `status`, `imageUrl?`, timestamps | Organizer-owned event। |
+| `Event` | `id`, `organizerId`, `title`, `slug` unique, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, `status`, `imageUrl?`, timestamps | Organizer-owned event; required normalized category slug public discovery filter-এর জন্য ব্যবহৃত হবে। |
 | `TicketType` | `id`, `eventId`, `name`, `description?`, `priceAmount`, `currency`, `totalQuantity`, `availableQuantity`, `reservedQuantity`, `soldQuantity`, `salesStartAt?`, `salesEndAt?`, `isActive` | Event-এর ticket tier এবং inventory। |
 | `Booking` | `id`, `bookingCode` unique, `buyerId`, `status`, `totalAmount`, `currency`, `idempotencyKey?`, `holdExpiresAt?`, timestamps | Attendee-এর booking/checkout lifecycle। |
 | `BookingItem` | `id`, `bookingId`, `ticketTypeId`, `ticketNameSnapshot`, `unitPriceSnapshot`, `quantity`, `lineTotal` | Booking-এর সময় ticket name/price snapshot। |
@@ -423,7 +423,11 @@ TicketStatus: ACTIVE | USED | CANCELLED
 WebhookProcessingStatus: RECEIVED | PROCESSED | FAILED
 ```
 
-`PAID` business concept-টি booking `CONFIRMED` + payment `SUCCEEDED` হিসেবে প্রকাশ করা হবে। UI-তে “Paid” দেখাতে পারে; database-এ একাধিক অর্থের status মিশিয়ে ফেলা যাবে না।
+**Category contract:** `Event.category` হবে required normalized lowercase slug (`String @db.VarChar(50)`); এই project-এর allowlist: `concert`, `conference`, `sports`, `festival`, `theater`, `workshop`, `exhibition`, `meetup`, `other`। Event create, update এবং `GET /events?category=...` একই shared constant ও Zod allowlist ব্যবহার করবে। নতুন category যোগ করলে constant, validation, seed data ও tests একসঙ্গে update করতে হবে। আলাদা category table/enum এই scope-এ প্রয়োজন নেই।
+
+**`PAYMENT_REVIEW` contract:** `PAYMENT_REVIEW` কেবল `BookingStatus`-এর state, `PaymentStatus` নয়। Stripe payment verified হলেও booking hold release হয়ে গেলে অথবা payment/session data reconcile করা না গেলে booking `PAYMENT_REVIEW` হবে। এই অবস্থায় ticket issue বা inventory mutation করা যাবে না। `paymentReviewReason`, `paymentReviewAt`, `paymentReviewResolvedAt` booking-এ রাখা এবং Admin action `AuditLog`-এ record করা বাধ্যতামূলক।
+
+Normal successful payment-এ booking `CONFIRMED` + payment `SUCCEEDED` হলে UI “Paid” দেখাতে পারে। `PAYMENT_REVIEW` হলে UI “Payment received — under review” দেখাবে; payment success-কে ticket fulfillment হিসেবে ধরা যাবে না।
 
 ### 7.3 Inventory fields-এর invariant
 
@@ -444,7 +448,7 @@ Prisma migration-এ প্রয়োজন হলে PostgreSQL `CHECK` constrai
 ### 7.4 Essential indexes and constraints
 
 - `User.email` unique; `OAuthAccount(provider, providerAccountId)` unique।
-- `Event.slug` unique; `(organizerId, createdAt)` index; `(status, startsAt)` index; public search filter-এর জন্য প্রয়োজনীয় index।
+- `Event.slug` unique; `(organizerId, createdAt)` index; `(status, startsAt)` index; `(status, category, startsAt)` এবং প্রয়োজনমতো `(status, city, startsAt)` composite index।
 - `TicketType(eventId, isActive)` index।
 - `Booking.bookingCode` unique; `(buyerId, createdAt)` index; `(status, holdExpiresAt)` index।
 - `BookingItem(bookingId)` এবং `BookingItem(ticketTypeId)` index।
@@ -545,6 +549,7 @@ Organizer dashboard-এর event/revenue query অবশ্যই `event.organiz
 Implementation rules:
 
 1. Query schema Zod দিয়ে validate করবে। Invalid date, negative page, unknown sort field reject হবে।
+   - `category` optional filter; থাকলে Event create/update-এর একই category allowlist দিয়ে validate হবে এবং stored `Event.category`-এর সঙ্গে exact match করবে। Invalid category `400 VALIDATION_ERROR` দেবে; silently ignore করা যাবে না।
 2. `pageSize` default 12; maximum 50। Admin listing-এও bounded maximum থাকবে।
 3. `sortBy` allowlist হবে, যেমন `startsAt`, `createdAt`, `price`; user-supplied arbitrary database field pass করা যাবে না।
 4. Sort stable করতে secondary `id`/`createdAt` sort থাকবে।
@@ -619,6 +624,8 @@ Admin role middleware শুধুই role gate; service-level ownership এব�
 ### 11.1 Event create/read/update/delete
 
 - Organizer নিজের `organizerId` server session থেকে পাবে; request body থেকে নেবে না।
+- Event create-এ `category` required; request body-তে `organizerId`, `status` বা `slug` গ্রহণ/বিশ্বাস করা যাবে না। Status default `DRAFT`, slug server generate করবে।
+- Event update-এ `category` optional; দেওয়া হলে create-এর একই lowercase normalization ও allowlist validation চলবে; omitted হলে আগের value অপরিবর্তিত থাকবে।
 - Event creation default `DRAFT` হবে। Publish করার আগে title, description, location, date/time, at least one active ticket type, sales window ও quantity validate করতে হবে।
 - `startsAt < endsAt` এবং valid timezone থাকতে হবে। Event শুরু হয়ে গেলে arbitrary date backdate/update reject হবে বা explicit policy লাগবে।
 - Organizer event update করতে পারবে কেবল নিজের event; query-তে `id + organizerId` scope থাকবে।
@@ -701,10 +708,17 @@ Prisma `$transaction` isolation level এবং PostgreSQL conditional update/co
 
 ```text
 PENDING_PAYMENT
-  ├── verified payment success ──> CONFIRMED
-  ├── Checkout Session expired ──> EXPIRED
-  ├── payment failed/cancelled ──> CANCELLED or retry policy
-  └── late/ambiguous success after release ──> PAYMENT_REVIEW
+  ├── verified payment success + hold/inventory valid ──> CONFIRMED
+  ├── Checkout Session expired / hold timeout ──> EXPIRED (release inventory)
+  └── definitive payment failure ──> CANCELLED (release inventory)
+
+EXPIRED or CANCELLED
+  └── late verified payment success after inventory release
+      └──> PAYMENT_REVIEW (no ticket issue; no inventory mutation)
+
+PAYMENT_REVIEW
+  └── Admin-approved refund initiation ──> REFUND_PENDING
+      └── verified Stripe refund confirmation ──> REFUNDED
 
 CONFIRMED
   ├── event/check-in lifecycle ──> COMPLETED
@@ -802,17 +816,17 @@ Card-only test checkout দিয়ে initial demo scope ছোট রাখা �
 
 একটি verified success event process করার সময়:
 
-1. Unique `stripeEventId` event record insert/claim।
-2. Payment, Booking ও প্রয়োজনীয় TicketType records transaction-এর মধ্যে read/lock/update।
-3. Payment আগে `SUCCEEDED` হয়ে থাকলে duplicate effect skip।
-4. Booking এখনও valid `PENDING_PAYMENT` হলে `CONFIRMED`।
-5. সংশ্লিষ্ট ticket types-এ `reservedQuantity decrement` ও `soldQuantity increment`।
-6. প্রতিটি purchased quantity-এর জন্য `IssuedTicket` unique code create।
-7. PaymentIntent/CheckoutSession reference persist।
-8. Webhook event `PROCESSED` mark।
-9. Transaction commit-এর পরে email/notification send; retryable mechanism ব্যবহার করা উত্তম।
+1. Unique `stripeEventId` event claim/insert; duplicate বা already processed event হলে mutation ছাড়া idempotent response।
+2. Payment, Booking ও সংশ্লিষ্ট TicketType transaction-এর মধ্যে load/lock/update করতে হবে।
+3. Checkout Session ID, booking metadata, amount, currency এবং Stripe test/live mode database record-এর সঙ্গে match করতে হবে। Mismatch হলে automatic fulfillment নয়; review reason ও audit record রাখতে হবে।
+4. Gateway-তে payment সত্যিই successful হলে Payment `SUCCEEDED` persist করা যাবে; Booking fulfillment আলাদাভাবে নির্ধারণ করতে হবে।
+5. Booking এখনও `PENDING_PAYMENT`, hold unexpired এবং reservation accounting valid হলে Booking `CONFIRMED`; reserved decrement, sold increment এবং unique `IssuedTicket` creation একই transaction-এ হবে।
+6. Booking `EXPIRED`/`CANCELLED` এবং inventory ইতোমধ্যে release হলে Booking `PAYMENT_REVIEW`; `paymentReviewReason=LATE_PAYMENT_AFTER_RELEASE`, `paymentReviewAt=now`; Payment `SUCCEEDED` থাকতে পারে, কিন্তু ticket issue বা inventory mutation হবে না।
+7. Admin review-এর পর refund initiate করলে Booking `REFUND_PENDING`; Stripe refund completion verified webhook দিয়ে নিশ্চিত না হওয়া পর্যন্ত `REFUNDED` করা যাবে না।
+8. Review/refund action `AuditLog`-এ actor, action, entity ও reason সহ record করতে হবে।
+9. Webhook event `PROCESSED` mark; DB transaction commit-এর পর email/notification dispatch করতে হবে।
 
-**Late-payment safety:** Booking ইতোমধ্যে expired/released এবং seat অন্য user-কে reserve/sell হয়ে থাকলে সফল payment event পেলেও oversell করে ticket issue করা যাবে না। Payment-কে `PAYMENT_REVIEW`/refund path-এ পাঠাতে হবে।
+**Late-payment safety:** `PAYMENT_REVIEW` fulfilled booking নয়। নতুন atomic inventory reservation ছাড়া কোনোভাবেই booking `CONFIRMED` বা ticket issue করা যাবে না। এই hiring scope-এ Admin-reviewed refund-ই default resolution; automatic re-reservation বাধ্যতামূলক নয়।
 
 ### 13.8 Frontend success/cancel URL
 
@@ -1076,6 +1090,7 @@ Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error e
 
 **কাজ:**
 - Event repository/service/controller/routes/validation/interface।
+- Create/update DTO-তে required/optional `category` contract এবং shared Zod validation।
 - Organizer-owned event create/list/detail/update/delete।
 - Draft/publish/cancel state transitions।
 - Slug uniqueness এবং date/time validation।
@@ -1102,6 +1117,7 @@ Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error e
 **কাজ:**
 - `GET /events` server-side search।
 - City/category/date filters; available/sales-active filter optional।
+- `GET /events` category filter, Event Prisma field, create/update schema, response type ও `(status, category, startsAt)` index একই canonical category value contract ব্যবহার করবে।
 - Allowlisted sorting; deterministic sort; bounded pagination।
 - Prisma query reusable builder; query count and list consistent।
 - Public response-এ internal/private fields বাদ।
@@ -1145,7 +1161,7 @@ Prisma known error (unique/FK/transaction conflict) এবং Stripe SDK error e
 - Successful paid event-এ atomic booking confirm + reserved-to-sold inventory transition।
 - Ticket issuance same transaction-এ।
 - Failed/expired/async event handling।
-- Late payment/released inventory-এর `PAYMENT_REVIEW` path।
+- Late payment/released inventory-এর `EXPIRED/CANCELLED → PAYMENT_REVIEW` path; review metadata, Admin refund initiation, refund webhook reconciliation ও audit trail।
 - Stripe CLI local webhook testing।
 
 **Acceptance:** Valid signature success; invalid signature reject; duplicate webhook duplicate ticket তৈরি করে না; success URL ছাড়া webhook confirm করে; forged success URL payment confirm করতে পারে না; amount mismatch reject/review।
@@ -1351,6 +1367,7 @@ Video-তে শুধুমাত্র নিজের implemented ও test-pa
 - [ ] Stripe Checkout Test Mode।
 - [ ] Webhook signature verified; payment amount/currency/database booking match।
 - [ ] Webhook ছাড়া booking confirmed হয় না।
+- [ ] `BookingStatus.PAYMENT_REVIEW` late/ambiguous successful payment after inventory release handle করে; Payment `SUCCEEDED` থাকতে পারে, ticket issue হয় না এবং Admin refund verified webhook দিয়ে reconcile হয়।
 - [ ] Booking status flow implemented।
 - [ ] No overselling/concurrent reservation test passed।
 - [ ] User নিজের booking history/payment status দেখতে পারে।
