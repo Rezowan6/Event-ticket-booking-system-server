@@ -183,7 +183,7 @@ export class PaymentService {
 
     const lineItems = booking.items.map((item) => ({
       // Only immutable booking snapshots belong in the Stripe idempotent request body.
-      name: item.ticketNameSnapshot,
+      name: `${item.eventTitleSnapshot} — ${item.ticketNameSnapshot}`,
       unitAmount: item.unitPriceSnapshot,
       quantity: item.quantity,
     }));
