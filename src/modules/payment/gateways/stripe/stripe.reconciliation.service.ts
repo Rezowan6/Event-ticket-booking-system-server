@@ -7,7 +7,9 @@ import { stripeWebhookRepository } from './stripe.webhook.repository.js';
 
 export class StripeReconciliationService {
   async reconcileDuePayments(now = new Date(), batchSize = env.JOB_BATCH_SIZE) {
-    const staleBefore = new Date(now.getTime() - 5 * 60_000);
+    const staleBefore = new Date(
+      now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000,
+    );
     const candidates = await paymentRepository.listStripeReconciliationCandidates(
       staleBefore,
       batchSize,
