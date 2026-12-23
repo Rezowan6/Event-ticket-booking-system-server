@@ -115,7 +115,7 @@ export class PaymentRepository {
           },
         });
 
-        if (booking.count !== 1) return false;
+        if (booking.count !== 1) return null;
 
         const payment = await tx.payment.updateMany({
           where: {
