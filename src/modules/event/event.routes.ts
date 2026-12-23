@@ -9,12 +9,19 @@ import {
   createEventBodySchema,
   eventIdParamsSchema,
   organizerEventListQuerySchema,
+  publicEventListQuerySchema,
   updateEventBodySchema,
 } from './event.validation.js';
 
 const eventRoutes = Router();
 
-// Public: only published events are visible.
+// Public discovery must be registered before the parameterized event detail route.
+eventRoutes.get(
+  '/events',
+  validate({ query: publicEventListQuerySchema }),
+  asyncHandler(eventController.listPublicEvents),
+);
+
 eventRoutes.get(
   '/events/:eventId',
   validate({ params: eventIdParamsSchema }),
