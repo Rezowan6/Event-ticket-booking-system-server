@@ -68,6 +68,7 @@ const checkoutContext = {
     {
       id: 'item-id',
       ticketNameSnapshot: 'General Admission',
+      eventTitleSnapshot: 'Sample Event',
       unitPriceSnapshot: 2500,
       quantity: 1,
       lineTotal: 2500,
@@ -132,7 +133,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
         paymentId: 'payment-id',
         customerEmail: 'attendee@example.com',
         currency: 'usd',
-        lineItems: [{ name: 'General Admission', unitAmount: 2500, quantity: 1 }],
+        lineItems: [{ name: 'Sample Event — General Admission', unitAmount: 2500, quantity: 1 }],
         expiresAt: sessionExpiresAt,
       }),
       'booking-checkout-payment-id',
