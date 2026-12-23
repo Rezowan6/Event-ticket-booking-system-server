@@ -369,7 +369,7 @@ export class BookingRepository {
   private async releasePendingBooking(
     bookingId: string,
     buyerId: string | null,
-    action: 'CANCELLED' | 'EXPIRED',
+    action: 'CANCELLED' | 'EXPIRED' | 'CHECKOUT_FAILED',
     now: Date,
   ): Promise<ReleaseBookingResult> {
     return this.runSerializable<ReleaseBookingResult>(async (tx) => {
@@ -399,7 +399,7 @@ export class BookingRepository {
 
       if (action === 'EXPIRED' && !expired) return { kind: 'NOT_DUE' };
 
-      const nextStatus = expired ? 'EXPIRED' : 'CANCELLED';
+      const nextStatus = expired || action === 'EXPIRED' ? 'EXPIRED' : 'CANCELLED';
       const changed = await tx.booking.updateMany({
         where: {
           id: bookingId,
@@ -438,14 +438,23 @@ export class BookingRepository {
         data: {
           status: nextStatus === 'CANCELLED' ? 'FAILED' : 'EXPIRED',
           failureReason:
-            nextStatus === 'CANCELLED' ? 'Booking cancelled or Checkout could not be started' : 'Booking hold expired',
+            nextStatus === 'EXPIRED'
+              ? 'Booking hold expired'
+              : action === 'CHECKOUT_FAILED'
+                ? 'Stripe Checkout could not be started'
+                : 'Booking cancelled by attendee',
         },
       });
 
       await tx.auditLog.create({
         data: {
           actorId: nextStatus === 'CANCELLED' ? buyerId : null,
-          action: nextStatus === 'CANCELLED' ? 'BOOKING_CANCELLED' : 'BOOKING_EXPIRED',
+          action:
+            action === 'CHECKOUT_FAILED' && nextStatus === 'CANCELLED'
+              ? 'BOOKING_CHECKOUT_FAILED'
+              : nextStatus === 'CANCELLED'
+                ? 'BOOKING_CANCELLED'
+                : 'BOOKING_EXPIRED',
           entityType: 'BOOKING',
           entityId: bookingId,
           metadata: {
@@ -471,6 +480,10 @@ export class BookingRepository {
 
   expirePendingBooking(bookingId: string, now = new Date()) {
     return this.releasePendingBooking(bookingId, null, 'EXPIRED', now);
+  }
+
+  failPendingBookingCheckout(bookingId: string, buyerId: string, now = new Date()) {
+    return this.releasePendingBooking(bookingId, buyerId, 'CHECKOUT_FAILED', now);
   }
 
   async expirePendingBookings(now = new Date(), batchSize = 100): Promise<number> {
