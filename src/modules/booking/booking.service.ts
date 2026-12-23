@@ -8,7 +8,11 @@ import {
   isBookingHoldExpired,
 } from './booking.policy.js';
 import { bookingRepository } from './booking.repository.js';
-import type { BookingListQuery, CreateBookingInput } from './booking.interface.js';
+import type {
+  BookingListQuery,
+  CreateBookingInput,
+  CreateBookingRepositoryResult,
+} from './booking.interface.js';
 import { idempotencyKeySchema } from './booking.validation.js';
 
 export class BookingService {
@@ -32,15 +36,15 @@ export class BookingService {
     }
 
     const now = new Date();
-    let result;
+    let result: CreateBookingRepositoryResult;
     try {
       result = await bookingRepository.createHold({
-      buyerId,
-      idempotencyKey: keyResult.data,
-      requestHash: createBookingRequestHash(input.items),
-      bookingCode: generateBookingCode(),
-      holdExpiresAt: getBookingHoldExpiresAt(now, env.BOOKING_HOLD_MINUTES),
-      now,
+        buyerId,
+        idempotencyKey: keyResult.data,
+        requestHash: createBookingRequestHash(input.items),
+        bookingCode: generateBookingCode(),
+        holdExpiresAt: getBookingHoldExpiresAt(now, env.BOOKING_HOLD_MINUTES),
+        now,
         items: input.items,
       });
     } catch (error) {
