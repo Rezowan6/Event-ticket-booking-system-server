@@ -26,9 +26,9 @@ async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, 'Shutting down gracefully');
 
   const forceExit = setTimeout(() => {
-    logger.error('Forced shutdown after timeout');
+    logger.error('Forced shutdown after four-minute drain timeout');
     process.exit(1);
-  }, 15_000);
+  }, 4 * 60_000);
   forceExit.unref();
 
   try {
