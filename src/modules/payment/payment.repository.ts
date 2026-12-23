@@ -22,6 +22,7 @@ const checkoutContextSelect = {
     select: {
       id: true,
       ticketNameSnapshot: true,
+      eventTitleSnapshot: true,
       unitPriceSnapshot: true,
       quantity: true,
       lineTotal: true,
