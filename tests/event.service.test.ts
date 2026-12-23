@@ -5,6 +5,7 @@ const repositoryMocks = vi.hoisted(() => ({
   findPublicById: vi.fn(),
   findOrganizerById: vi.fn(),
   listOrganizerEvents: vi.fn(),
+  listPublicEvents: vi.fn(),
   update: vi.fn(),
   publish: vi.fn(),
   cancel: vi.fn(),
@@ -20,6 +21,31 @@ import { eventService } from '../src/modules/event/event.service.js';
 describe('EventService - Phase 7', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  it('passes validated public discovery filters to the repository', async () => {
+    const query = {
+      search: 'tech',
+      city: 'Dhaka',
+      category: 'conference' as const,
+      from: '2027-01-01T00:00:00Z',
+      to: '2027-01-31T00:00:00Z',
+      availableOnly: true,
+      sortBy: 'title' as const,
+      sortOrder: 'desc' as const,
+      page: 2,
+      pageSize: 20,
+    };
+    repositoryMocks.listPublicEvents.mockResolvedValue({
+      data: [],
+      meta: { page: 2, pageSize: 20, totalItems: 0, totalPages: 0 },
+    });
+
+    await expect(eventService.listPublicEvents(query)).resolves.toEqual({
+      data: [],
+      meta: { page: 2, pageSize: 20, totalItems: 0, totalPages: 0 },
+    });
+    expect(repositoryMocks.listPublicEvents).toHaveBeenCalledWith(query);
   });
 
   it('does not expose unpublished events publicly', async () => {
