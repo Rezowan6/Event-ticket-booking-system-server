@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { env } from '../../configs/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { logger } from '../../utils/logger.js';
+import { isPrismaError } from '../../utils/prisma.util.js';
 import { bookingRepository } from '../booking/booking.repository.js';
 import { isBookingHoldExpired } from '../booking/booking.policy.js';
 import { getStripeClient } from './gateways/stripe/stripe.client.js';
@@ -86,13 +87,23 @@ export class PaymentService {
       throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
-    const claimedExpiry = await paymentRepository.beginCheckoutSessionCreation({
-      bookingId: booking.id,
-      buyerId,
-      paymentId: payment.id,
-      now,
-      expiresAt: candidateExpiresAt,
-    });
+    let claimedExpiry: Date | null;
+    try {
+      claimedExpiry = await paymentRepository.beginCheckoutSessionCreation({
+        bookingId: booking.id,
+        buyerId,
+        paymentId: payment.id,
+        now,
+        expiresAt: candidateExpiresAt,
+      });
+    } catch (error) {
+      if (isPrismaError(error, 'P2034')) {
+        throw ApiError.serviceUnavailable(
+          'Checkout state changed concurrently. Retry with the same Idempotency-Key',
+        );
+      }
+      throw error;
+    }
 
     let expiresAt: Date;
     if (claimedExpiry) {
@@ -346,7 +357,15 @@ export class PaymentService {
       }
     }
 
-    const result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
+    let result;
+    try {
+      result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
+    } catch (error) {
+      if (isPrismaError(error, 'P2034')) {
+        throw ApiError.serviceUnavailable('Booking changed concurrently. Please retry cancellation');
+      }
+      throw error;
+    }
     if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Booking not found');
     if (result.kind === 'NOT_PENDING') {
       throw ApiError.conflict('Booking is no longer awaiting payment');
