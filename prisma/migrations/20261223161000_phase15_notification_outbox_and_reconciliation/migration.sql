@@ -4,6 +4,8 @@ CREATE TYPE "NotificationType" AS ENUM ('BOOKING_CONFIRMED', 'REFUND_CONFIRMED')
 
 ALTER TABLE "payments"
 ADD COLUMN "stripe_reconciled_at" TIMESTAMP(3),
+ADD COLUMN "stripe_reconciliation_attempts" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "stripe_reconciliation_next_at" TIMESTAMP(3),
 ADD COLUMN "checkout_success_url" TEXT,
 ADD COLUMN "checkout_cancel_url" TEXT;
 
