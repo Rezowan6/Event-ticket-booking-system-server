@@ -188,6 +188,23 @@ export class DashboardRepository {
         }),
       ]);
 
+    const totalsByCurrency = new Map<
+      string,
+      { grossCapturedAmount: number; refundedAmount: number; refundPendingAmount: number }
+    >();
+    for (const item of paymentSummary) {
+      const totals = totalsByCurrency.get(item.currency) ?? {
+        grossCapturedAmount: 0,
+        refundedAmount: 0,
+        refundPendingAmount: 0,
+      };
+      const amount = item._sum.amount ?? 0;
+      if (item.status === 'SUCCEEDED') totals.grossCapturedAmount += amount;
+      if (item.status === 'REFUNDED') totals.refundedAmount += amount;
+      if (item.status === 'REFUND_PENDING') totals.refundPendingAmount += amount;
+      totalsByCurrency.set(item.currency, totals);
+    }
+
     return {
       role: 'ADMIN' as const,
       users: {
@@ -203,6 +220,11 @@ export class DashboardRepository {
         currency: item.currency,
         amount: item._sum.amount ?? 0,
         count: item._count._all,
+      })),
+      paymentTotalsByCurrency: [...totalsByCurrency.entries()].map(([currency, totals]) => ({
+        currency,
+        ...totals,
+        netCapturedAmount: totals.grossCapturedAmount - totals.refundedAmount,
       })),
       recentPayments,
       recentActions,
