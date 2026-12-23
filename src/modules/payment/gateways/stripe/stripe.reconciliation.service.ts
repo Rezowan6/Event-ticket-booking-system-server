@@ -11,6 +11,7 @@ export class StripeReconciliationService {
       now.getTime() - env.JOB_STALE_LOCK_MINUTES * 60_000,
     );
     const candidates = await paymentRepository.listStripeReconciliationCandidates(
+      now,
       staleBefore,
       batchSize,
     );
@@ -26,7 +27,11 @@ export class StripeReconciliationService {
             candidate.bookingId,
             candidate.booking.buyerId,
           );
-          await paymentRepository.markStripeReconciled(candidate.id, new Date());
+          await paymentRepository.markStripeReconciled(
+            candidate.id,
+            now,
+            new Date(now.getTime() + env.JOB_STALE_LOCK_MINUTES * 60_000),
+          );
           reconciled += 1;
           inspected += 1;
           continue;
@@ -60,18 +65,31 @@ export class StripeReconciliationService {
           }
         }
 
-        await paymentRepository.markStripeReconciled(candidate.id, now);
+        await paymentRepository.markStripeReconciled(
+          candidate.id,
+          now,
+          new Date(now.getTime() + env.JOB_STALE_LOCK_MINUTES * 60_000),
+        );
         inspected += 1;
       } catch (error) {
         failed += 1;
+        const retryDelayMs = Math.min(
+          60_000 * 2 ** Math.min(candidate.stripeReconciliationAttempts, 5),
+          30 * 60_000,
+        );
+        await paymentRepository.markStripeReconciliationFailed(
+          candidate.id,
+          new Date(now.getTime() + retryDelayMs),
+        );
         logger.error(
           {
             err: error,
             paymentId: candidate.id,
             bookingId: candidate.bookingId,
             stripeCheckoutSessionId: candidate.stripeCheckoutSessionId,
+            retryDelayMs,
           },
-          'Stripe Checkout reconciliation failed; candidate will be retried',
+          'Stripe Checkout reconciliation failed; exponential retry was scheduled',
         );
       }
     }
