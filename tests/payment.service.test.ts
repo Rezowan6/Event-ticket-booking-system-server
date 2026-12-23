@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repositoryMocks = vi.hoisted(() => ({
   findCheckoutContext: vi.fn(),
-  extendBookingHold: vi.fn(),
+  beginCheckoutSessionCreation: vi.fn(),
   persistCheckoutSession: vi.fn(),
 }));
 
@@ -76,6 +76,7 @@ const checkoutContext = {
       stripeCheckoutSessionId: null,
       stripeCheckoutSessionUrl: null,
       stripePaymentIntentId: null,
+      checkoutCreationStartedAt: null,
     },
   ],
 };
@@ -101,7 +102,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     vi.resetAllMocks();
     stripeMocks.getStripeClient.mockReturnValue({});
     repositoryMocks.findCheckoutContext.mockResolvedValue(checkoutContext);
-    repositoryMocks.extendBookingHold.mockResolvedValue(true);
+    repositoryMocks.beginCheckoutSessionCreation.mockResolvedValue(true);
     repositoryMocks.persistCheckoutSession.mockResolvedValue(undefined);
     stripeMocks.createCheckoutSession.mockResolvedValue(stripeSession);
     stripeMocks.expireCheckoutSession.mockResolvedValue({ ...stripeSession, status: 'expired' });
@@ -148,6 +149,7 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
         ...checkoutContext.payments[0],
         stripeCheckoutSessionId: 'cs_test_session',
         stripeCheckoutSessionUrl: stripeSession.url,
+        checkoutCreationStartedAt: fixedNow,
       }],
     });
 
