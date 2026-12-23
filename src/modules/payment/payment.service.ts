@@ -65,12 +65,33 @@ export class PaymentService {
     }
 
     const holdExpired = isBookingHoldExpired(booking.holdExpiresAt, now);
+    const hasAmbiguousCheckoutCreation = Boolean(
+      payment.checkoutCreationStartedAt &&
+        !payment.stripeCheckoutSessionId &&
+        !payment.stripeCheckoutSessionUrl,
+    );
+    const idempotencyRetryCutoff = payment.checkoutCreationStartedAt
+      ? new Date(payment.checkoutCreationStartedAt.getTime() + 23 * 60 * 60_000)
+      : null;
+    const idempotencyRetryWindowElapsed = Boolean(
+      hasAmbiguousCheckoutCreation &&
+        idempotencyRetryCutoff &&
+        now >= idempotencyRetryCutoff,
+    );
+
+    if (idempotencyRetryWindowElapsed) {
+      if (holdExpired) {
+        await stripeWebhookRepository.flagAmbiguousCheckoutForReview(payment.id, now);
+      }
+      throw ApiError.conflict(
+        'Checkout creation outcome is still unknown. A new Stripe Session will not be created; payment review is required after the original hold expires',
+      );
+    }
+
     const recoveringAmbiguousCheckout =
       holdExpired &&
       Boolean(
-        payment.checkoutCreationStartedAt &&
-          !payment.stripeCheckoutSessionId &&
-          !payment.stripeCheckoutSessionUrl &&
+        hasAmbiguousCheckoutCreation &&
           payment.checkoutExpiresAt,
       );
 
