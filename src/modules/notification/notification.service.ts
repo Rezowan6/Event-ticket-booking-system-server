@@ -16,6 +16,7 @@ const bookingConfirmedSchema = z.object({
         startsAt: z.string().datetime(),
         venue: z.string().min(1).max(200),
         city: z.string().min(1).max(100),
+        timezone: z.string().min(1).max(64),
       }),
     )
     .min(1),
@@ -47,7 +48,7 @@ function renderBookingConfirmed(notification: ClaimedNotification) {
       const date = new Intl.DateTimeFormat('en', {
         dateStyle: 'medium',
         timeStyle: 'short',
-        timeZone: 'UTC',
+        timeZone: event.timezone,
       }).format(new Date(event.startsAt));
       return `<li><strong>${escapeHtml(event.title)}</strong> — ${escapeHtml(date)}; ${escapeHtml(event.venue)}, ${escapeHtml(event.city)}</li>`;
     })
