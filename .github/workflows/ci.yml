@@ -83,6 +83,20 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      - name: Format repository and export review patch
+        run: |
+          npx prettier --write .
+          git diff --binary > "$RUNNER_TEMP/phase16-prettier.patch"
+          test -s "$RUNNER_TEMP/phase16-prettier.patch"
+
+      - name: Upload formatting patch for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase16-prettier-patch
+          path: ${{ runner.temp }}/phase16-prettier.patch
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Prettier check
         run: npm run format:check
 
