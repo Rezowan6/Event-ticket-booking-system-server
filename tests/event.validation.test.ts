@@ -87,7 +87,6 @@ describe('Event validation - Phase 7', () => {
 
 describe('Public event list query validation - Phase 9', () => {
   it('applies safe defaults for public event discovery', () => {
-    const result = (awaitable => awaitable) ;
     const parsed = publicEventListQuerySchema.safeParse({});
     expect(parsed.success).toBe(true);
     if (parsed.success) {
