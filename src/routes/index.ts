@@ -6,6 +6,7 @@ import { eventRoutes } from '../modules/event/event.routes.js';
 import { ticketTypeRoutes } from '../modules/ticketType/ticketType.routes.js';
 import { bookingRoutes } from '../modules/booking/booking.routes.js';
 import { ticketRoutes } from '../modules/ticket/ticket.routes.js';
+import { paymentRoutes } from '../modules/payment/payment.routes.js';
 
 const apiRouter = Router();
 
@@ -17,5 +18,6 @@ apiRouter.use('/', eventRoutes);
 apiRouter.use('/', ticketTypeRoutes);
 apiRouter.use('/', bookingRoutes);
 apiRouter.use('/', ticketRoutes);
+apiRouter.use('/', paymentRoutes);
 
 export { apiRouter };
