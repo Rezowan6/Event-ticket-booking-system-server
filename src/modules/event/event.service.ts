@@ -5,6 +5,7 @@ import { eventRepository } from './event.repository.js';
 import type {
   CreateEventInput,
   OrganizerEventListQuery,
+  PublicEventListQuery,
   UpdateEventInput,
 } from './event.interface.js';
 
@@ -87,6 +88,10 @@ export class EventService {
 
   listOrganizerEvents(organizerId: string, query: OrganizerEventListQuery) {
     return eventRepository.listOrganizerEvents(organizerId, query);
+  }
+
+  listPublicEvents(query: PublicEventListQuery) {
+    return eventRepository.listPublicEvents(query);
   }
 
   async updateEvent(
