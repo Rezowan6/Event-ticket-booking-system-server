@@ -19,7 +19,7 @@ export class PaymentService {
   assertConfigured(): void {
     getStripeClient();
 
-    if (env.STRIPE_CHECKOUT_SESSION_MINUTES < env.BOOKING_HOLD_MINUTES + 30) {
+    if (env.STRIPE_CHECKOUT_SESSION_MINUTES < env.BOOKING_HOLD_MINUTES + 35) {
       throw ApiError.serviceUnavailable(
         'STRIPE_CHECKOUT_SESSION_MINUTES must be at least BOOKING_HOLD_MINUTES + 30',
       );
