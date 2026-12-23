@@ -131,10 +131,13 @@ export class EventRepository {
         : {}),
     };
 
-    const orderBy: Prisma.EventOrderByWithRelationInput[] = [
-      { [query.sortBy]: query.sortOrder },
-      { id: 'asc' },
-    ];
+    const primaryOrder: Prisma.EventOrderByWithRelationInput =
+      query.sortBy === 'startsAt'
+        ? { startsAt: query.sortOrder }
+        : query.sortBy === 'createdAt'
+          ? { createdAt: query.sortOrder }
+          : { title: query.sortOrder };
+    const orderBy: Prisma.EventOrderByWithRelationInput[] = [primaryOrder, { id: 'asc' }];
 
     const skip = (query.page - 1) * query.pageSize;
 
