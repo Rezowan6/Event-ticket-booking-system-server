@@ -160,6 +160,29 @@ describe('PaymentService - Stripe Checkout Phase 11', () => {
     expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
   });
 
+  it('reuses the persisted expiry when retrying an in-flight Checkout creation', async () => {
+    repositoryMocks.findCheckoutContext
+      .mockResolvedValueOnce(checkoutContext)
+      .mockResolvedValueOnce({
+        ...checkoutContext,
+        holdExpiresAt: sessionExpiresAt,
+        payments: [{
+          ...checkoutContext.payments[0],
+          checkoutCreationStartedAt: fixedNow,
+          checkoutExpiresAt: sessionExpiresAt,
+        }],
+      });
+    repositoryMocks.beginCheckoutSessionCreation.mockResolvedValue(null);
+
+    const result = await paymentService.createCheckoutForBooking('booking-id', 'buyer-id');
+
+    expect(result.checkoutUrl).toBe(stripeSession.url);
+    expect(stripeMocks.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt: sessionExpiresAt }),
+      'booking-checkout-payment-id',
+    );
+  });
+
   it('expires a booking whose inventory hold has already elapsed', async () => {
     repositoryMocks.findCheckoutContext.mockResolvedValue({
       ...checkoutContext,
