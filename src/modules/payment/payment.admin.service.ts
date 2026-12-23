@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { ApiError } from '../../utils/ApiError.js';
 import { logger } from '../../utils/logger.js';
+import { isPrismaError } from '../../utils/prisma.util.js';
 import { paymentAdminRepository } from './payment.admin.repository.js';
 import type { AdminPaymentListQuery } from './payment.admin.validation.js';
 import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
@@ -36,12 +37,22 @@ export class PaymentAdminService {
     // Validate Stripe configuration before moving any database state to REFUND_PENDING.
     getStripeClient();
 
-    const claim = await paymentAdminRepository.claimFullRefund(
-      bookingId,
-      actorId,
-      reason,
-      ipAddress,
-    );
+    let claim: Awaited<ReturnType<typeof paymentAdminRepository.claimFullRefund>>;
+    try {
+      claim = await paymentAdminRepository.claimFullRefund(
+        bookingId,
+        actorId,
+        reason,
+        ipAddress,
+      );
+    } catch (error) {
+      if (isPrismaError(error, 'P2034')) {
+        throw ApiError.serviceUnavailable(
+          'Refund state changed concurrently. Retry the same refund request safely',
+        );
+      }
+      throw error;
+    }
 
     if (claim.kind === 'NOT_FOUND') throw ApiError.notFound('Booking not found');
     if (claim.kind === 'NOT_REVIEWABLE') {
