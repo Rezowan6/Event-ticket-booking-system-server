@@ -146,7 +146,8 @@ export class TicketTypeRepository {
         const committed = current.reservedQuantity + current.soldQuantity;
         if (nextTotal < committed) return { kind: 'QUANTITY_BELOW_COMMITTED' as const };
 
-        const nextSalesStart = input.salesStartAt === undefined ? current.salesStartAt : input.salesStartAt;
+        const nextSalesStart =
+          input.salesStartAt === undefined ? current.salesStartAt : input.salesStartAt;
         const nextSalesEnd = input.salesEndAt === undefined ? current.salesEndAt : input.salesEndAt;
         if (
           (nextSalesStart && nextSalesStart >= current.event.startsAt) ||

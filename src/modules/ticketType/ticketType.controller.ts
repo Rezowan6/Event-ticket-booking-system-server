@@ -22,7 +22,12 @@ export class TicketTypeController {
       req.user!.id,
       req.body as CreateTicketTypeBody,
     );
-    sendResponse({ res, statusCode: 201, message: 'Ticket type created successfully', data: ticketType });
+    sendResponse({
+      res,
+      statusCode: 201,
+      message: 'Ticket type created successfully',
+      data: ticketType,
+    });
   };
 
   update = async (req: Request, res: Response): Promise<void> => {
@@ -36,7 +41,13 @@ export class TicketTypeController {
 
   delete = async (req: Request, res: Response): Promise<void> => {
     const result = await ticketTypeService.delete(req.params.ticketTypeId as string, req.user!.id);
-    sendResponse({ res, message: result.deactivated ? 'Ticket type deactivated successfully' : 'Ticket type deleted successfully', data: result });
+    sendResponse({
+      res,
+      message: result.deactivated
+        ? 'Ticket type deactivated successfully'
+        : 'Ticket type deleted successfully',
+      data: result,
+    });
   };
 }
 

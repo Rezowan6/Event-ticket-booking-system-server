@@ -68,16 +68,14 @@ export class PaymentService {
     const holdExpired = isBookingHoldExpired(booking.holdExpiresAt, now);
     const hasAmbiguousCheckoutCreation = Boolean(
       payment.checkoutCreationStartedAt &&
-        !payment.stripeCheckoutSessionId &&
-        !payment.stripeCheckoutSessionUrl,
+      !payment.stripeCheckoutSessionId &&
+      !payment.stripeCheckoutSessionUrl,
     );
     const idempotencyRetryCutoff = payment.checkoutCreationStartedAt
       ? new Date(payment.checkoutCreationStartedAt.getTime() + IDEMPOTENCY_RETRY_WINDOW_MS)
       : null;
     const idempotencyRetryWindowElapsed = Boolean(
-      hasAmbiguousCheckoutCreation &&
-        idempotencyRetryCutoff &&
-        now >= idempotencyRetryCutoff,
+      hasAmbiguousCheckoutCreation && idempotencyRetryCutoff && now >= idempotencyRetryCutoff,
     );
 
     if (idempotencyRetryWindowElapsed) {
@@ -90,11 +88,7 @@ export class PaymentService {
     }
 
     const recoveringAmbiguousCheckout =
-      holdExpired &&
-      Boolean(
-        hasAmbiguousCheckoutCreation &&
-          payment.checkoutExpiresAt,
-      );
+      holdExpired && Boolean(hasAmbiguousCheckoutCreation && payment.checkoutExpiresAt);
 
     if (holdExpired && !recoveringAmbiguousCheckout) {
       await bookingRepository.expirePendingBooking(booking.id, now);
@@ -134,9 +128,7 @@ export class PaymentService {
       throw ApiError.serviceUnavailable('Configured Stripe Checkout expiry exceeds Stripe limits');
     }
 
-    let checkoutClaim: Awaited<
-      ReturnType<typeof paymentRepository.beginCheckoutSessionCreation>
-    >;
+    let checkoutClaim: Awaited<ReturnType<typeof paymentRepository.beginCheckoutSessionCreation>>;
     try {
       checkoutClaim = recoveringAmbiguousCheckout
         ? {
@@ -400,9 +392,7 @@ export class PaymentService {
         session = await stripeGateway.expireCheckoutSession(payment.stripeCheckoutSessionId);
       } catch (expireError) {
         try {
-          session = await stripeGateway.retrieveCheckoutSession(
-            payment.stripeCheckoutSessionId,
-          );
+          session = await stripeGateway.retrieveCheckoutSession(payment.stripeCheckoutSessionId);
         } catch (retrieveError) {
           logger.error(
             {
@@ -436,7 +426,9 @@ export class PaymentService {
       result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
     } catch (error) {
       if (isPrismaError(error, 'P2034')) {
-        throw ApiError.serviceUnavailable('Booking changed concurrently. Please retry cancellation');
+        throw ApiError.serviceUnavailable(
+          'Booking changed concurrently. Please retry cancellation',
+        );
       }
       throw error;
     }

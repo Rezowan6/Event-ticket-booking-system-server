@@ -37,12 +37,7 @@ export class TicketService {
     };
   }
 
-  async listEventTickets(
-    eventId: string,
-    userId: string,
-    role: UserRole,
-    query: TicketListQuery,
-  ) {
+  async listEventTickets(eventId: string, userId: string, role: UserRole, query: TicketListQuery) {
     const result = await ticketRepository.listForEvent(
       eventId,
       role === 'ADMIN' ? null : userId,

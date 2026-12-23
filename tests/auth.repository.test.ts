@@ -211,9 +211,9 @@ describe('AuthRepository account linking and refresh token concurrency', () => {
   it('updates only the password hash value it previously read', async () => {
     mocks.userUpdateMany.mockResolvedValue({ count: 0 });
 
-    await expect(
-      authRepository.updatePasswordHash('user-1', 'old-hash', 'new-hash'),
-    ).resolves.toBe(false);
+    await expect(authRepository.updatePasswordHash('user-1', 'old-hash', 'new-hash')).resolves.toBe(
+      false,
+    );
 
     expect(mocks.userUpdateMany).toHaveBeenCalledWith({
       where: { id: 'user-1', passwordHash: 'old-hash' },

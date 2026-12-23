@@ -31,8 +31,7 @@ describe('Booking policy - Phase 10', () => {
   it('calculates hold expiry using minutes', () => {
     const now = new Date('2026-12-23T09:00:00.000Z');
 
-    expect(getBookingHoldExpiresAt(now, 30).toISOString())
-      .toBe('2026-12-23T09:30:00.000Z');
+    expect(getBookingHoldExpiresAt(now, 30).toISOString()).toBe('2026-12-23T09:30:00.000Z');
   });
 
   it('treats a null or elapsed hold expiry as expired', () => {

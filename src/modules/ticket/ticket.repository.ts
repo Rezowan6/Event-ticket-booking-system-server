@@ -120,11 +120,7 @@ export class TicketRepository {
     });
   }
 
-  async listForEvent(
-    eventId: string,
-    organizerId: string | null,
-    query: TicketListQuery,
-  ) {
+  async listForEvent(eventId: string, organizerId: string | null, query: TicketListQuery) {
     const event = await prisma.event.findFirst({
       where: {
         id: eventId,

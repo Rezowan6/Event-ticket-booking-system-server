@@ -3,13 +3,16 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  users: new Map<string, {
-    id: string;
-    name: string;
-    email: string;
-    role: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN';
-    status: 'ACTIVE' | 'BLOCKED';
-  }>(),
+  users: new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      email: string;
+      role: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN';
+      status: 'ACTIVE' | 'BLOCKED';
+    }
+  >(),
   userFindUnique: vi.fn(),
   auth: {
     register: vi.fn(),
