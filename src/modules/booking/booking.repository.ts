@@ -106,7 +106,7 @@ export class BookingRepository {
 
   async createHold(input: CreateBookingRepositoryInput): Promise<CreateBookingRepositoryResult> {
     try {
-      return await this.runSerializable(async (tx) => {
+      return await this.runSerializable<CreateBookingRepositoryResult>(async (tx) => {
         const buyer = await tx.user.findUnique({
           where: { id: input.buyerId },
           select: { id: true, role: true, status: true },
@@ -356,7 +356,7 @@ export class BookingRepository {
     action: 'CANCELLED' | 'EXPIRED',
     now: Date,
   ): Promise<ReleaseBookingResult> {
-    return this.runSerializable(async (tx) => {
+    return this.runSerializable<ReleaseBookingResult>(async (tx) => {
       const current = await tx.booking.findFirst({
         where: {
           id: bookingId,
