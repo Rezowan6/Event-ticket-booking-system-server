@@ -1,0 +1,35 @@
+{
+  "name": "event-ticket-booking-system-server",
+  "version": "1.0.0",
+  "description": "Event Ticket Booking System — production-quality backend (Node.js + Express 5 + TypeScript + Prisma + Stripe)",
+  "private": true,
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
+    "seed": "tsx prisma/seed.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "event-ticket",
+    "booking",
+    "express",
+    "typescript",
+    "prisma",
+    "stripe"
+  ],
+  "license": "UNLICENSED"
+}
