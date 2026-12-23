@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { eventIdParamsSchema } from '../../utils/validation.util.js';
+export { eventIdParamsSchema };
 
 const moneyAmountSchema = z.number().int().min(0).max(2_147_483_647);
 const quantitySchema = z.number().int().min(1).max(2_147_483_647);
@@ -49,7 +51,6 @@ export const updateTicketTypeBodySchema = z
   })
   .superRefine(salesWindowRefinement);
 
-export const eventIdParamsSchema = z.object({ eventId: z.string().uuid() }).strict();
 export const ticketTypeIdParamsSchema = z.object({ ticketTypeId: z.string().uuid() }).strict();
 
 export type CreateTicketTypeBody = z.infer<typeof createTicketTypeBodySchema>;
