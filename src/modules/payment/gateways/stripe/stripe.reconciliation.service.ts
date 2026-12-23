@@ -6,6 +6,8 @@ import { paymentRepository } from '../../payment.repository.js';
 import { stripeGateway } from './stripe.gateway.js';
 import { stripeWebhookRepository } from './stripe.webhook.repository.js';
 
+const MAX_STRIPE_RECONCILIATION_BATCH_SIZE = 2;
+
 export class StripeReconciliationService {
   async reconcileDuePayments(now = new Date(), batchSize = env.JOB_BATCH_SIZE) {
     const staleBefore = new Date(
@@ -14,7 +16,7 @@ export class StripeReconciliationService {
     const candidates = await paymentRepository.listStripeReconciliationCandidates(
       now,
       staleBefore,
-      batchSize,
+      Math.min(batchSize, MAX_STRIPE_RECONCILIATION_BATCH_SIZE),
     );
 
     let inspected = 0;
