@@ -166,14 +166,10 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
 
   it('allows at most one buyer to reserve the final ticket concurrently', async () => {
     const { ticketType } = await createEventAndTicket(1);
-    const buyers = await Promise.all(
-      Array.from({ length: 8 }, () => createUser('ATTENDEE')),
-    );
+    const buyers = await Promise.all(Array.from({ length: 8 }, () => createUser('ATTENDEE')));
 
     const results = await Promise.allSettled(
-      buyers.map((buyer, index) =>
-        createHold(buyer.id, ticketType.id, 1, `last-ticket-${index}`),
-      ),
+      buyers.map((buyer, index) => createHold(buyer.id, ticketType.id, 1, `last-ticket-${index}`)),
     );
     await expectOnlySerializationRejections(results);
 
@@ -201,14 +197,10 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
 
   it('never accepts more than N tickets across concurrent multi-ticket reservations', async () => {
     const { ticketType } = await createEventAndTicket(5);
-    const buyers = await Promise.all(
-      Array.from({ length: 6 }, () => createUser('ATTENDEE')),
-    );
+    const buyers = await Promise.all(Array.from({ length: 6 }, () => createUser('ATTENDEE')));
 
     const results = await Promise.allSettled(
-      buyers.map((buyer, index) =>
-        createHold(buyer.id, ticketType.id, 2, `capacity-${index}`),
-      ),
+      buyers.map((buyer, index) => createHold(buyer.id, ticketType.id, 2, `capacity-${index}`)),
     );
     await expectOnlySerializationRejections(results);
 
@@ -223,9 +215,9 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
     const inventory = await prisma.ticketType.findUniqueOrThrow({
       where: { id: ticketType.id },
     });
-    expect(
-      inventory.availableQuantity + inventory.reservedQuantity + inventory.soldQuantity,
-    ).toBe(inventory.totalQuantity);
+    expect(inventory.availableQuantity + inventory.reservedQuantity + inventory.soldQuantity).toBe(
+      inventory.totalQuantity,
+    );
     expect(inventory.availableQuantity).toBeGreaterThanOrEqual(0);
     expect(inventory.reservedQuantity).toBeGreaterThanOrEqual(0);
   });
@@ -370,10 +362,7 @@ describe('Phase 16 PostgreSQL race and integrity tests', () => {
   });
 
   it('prevents concurrent role changes from removing the final active Admin', async () => {
-    const [firstAdmin, secondAdmin] = await Promise.all([
-      createUser('ADMIN'),
-      createUser('ADMIN'),
-    ]);
+    const [firstAdmin, secondAdmin] = await Promise.all([createUser('ADMIN'), createUser('ADMIN')]);
 
     const results = await Promise.all([
       userRepository.changeUserRole(secondAdmin.id, 'ATTENDEE', { actorId: firstAdmin.id }),

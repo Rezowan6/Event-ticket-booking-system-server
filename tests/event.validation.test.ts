@@ -85,7 +85,6 @@ describe('Event validation - Phase 7', () => {
   });
 });
 
-
 describe('Public event list query validation - Phase 9', () => {
   it('applies safe defaults for public event discovery', () => {
     const parsed = publicEventListQuerySchema.safeParse({});
@@ -136,10 +135,12 @@ describe('Public event list query validation - Phase 9', () => {
 
   it('rejects invalid dates and reversed date ranges', () => {
     expect(publicEventListQuerySchema.safeParse({ from: 'not-a-date' }).success).toBe(false);
-    expect(publicEventListQuerySchema.safeParse({
-      from: '2027-02-01T00:00:00Z',
-      to: '2027-01-01T00:00:00Z',
-    }).success).toBe(false);
+    expect(
+      publicEventListQuerySchema.safeParse({
+        from: '2027-02-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects excessive pagination and unknown query fields', () => {

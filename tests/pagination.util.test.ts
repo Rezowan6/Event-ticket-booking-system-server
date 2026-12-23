@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createPaginationMeta,
-  getPaginationOffset,
-} from '../src/utils/pagination.util.js';
+import { createPaginationMeta, getPaginationOffset } from '../src/utils/pagination.util.js';
 
 describe('shared pagination utilities', () => {
   it('calculates a zero-based database offset from a one-based page', () => {

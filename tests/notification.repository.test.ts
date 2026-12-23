@@ -101,11 +101,7 @@ describe('NotificationRepository', () => {
   });
 
   it('moves retries beyond the provider idempotency window to DEAD instead of risking duplicate mail', async () => {
-    await notificationRepository.claimDue(
-      now,
-      new Date(now.getTime() - 5 * 60_000),
-      10,
-    );
+    await notificationRepository.claimDue(now, new Date(now.getTime() - 5 * 60_000), 10);
 
     expect(prismaMocks.updateMany).toHaveBeenCalledWith({
       where: {
@@ -121,13 +117,7 @@ describe('NotificationRepository', () => {
   });
 
   it('marks a repeatedly failing notification DEAD after the bounded retry budget', async () => {
-    await notificationRepository.markFailed(
-      'outbox-id',
-      now,
-      7,
-      'Resend unavailable',
-      now,
-    );
+    await notificationRepository.markFailed('outbox-id', now, 7, 'Resend unavailable', now);
 
     expect(prismaMocks.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

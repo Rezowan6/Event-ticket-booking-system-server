@@ -135,14 +135,18 @@ describe('BookingService - Phase 10', () => {
       code: 'CONFLICT',
     });
 
-    await expect(bookingService.cancelMyBooking('booking-id', 'buyer-id'))
-      .rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+    await expect(bookingService.cancelMyBooking('booking-id', 'buyer-id')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CONFLICT',
+    });
   });
 
   it('returns 404 when the booking is not owned by the attendee', async () => {
     repositoryMocks.findMyBooking.mockResolvedValue(null);
 
-    await expect(bookingService.getMyBooking('booking-id', 'buyer-id'))
-      .rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+    await expect(bookingService.getMyBooking('booking-id', 'buyer-id')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+    });
   });
 });

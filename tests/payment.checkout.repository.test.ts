@@ -20,8 +20,7 @@ const firstAttemptAt = new Date('2026-12-23T11:00:00.000Z');
 const persistedExpiry = new Date('2026-12-23T13:05:00.000Z');
 const persistedSuccessUrl =
   'https://old-client.example/checkout/success?bookingId=booking-id&session_id={CHECKOUT_SESSION_ID}';
-const persistedCancelUrl =
-  'https://old-client.example/checkout/cancel?bookingId=booking-id';
+const persistedCancelUrl = 'https://old-client.example/checkout/cancel?bookingId=booking-id';
 
 describe('PaymentRepository immutable Checkout request snapshot', () => {
   beforeEach(() => {

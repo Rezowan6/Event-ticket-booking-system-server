@@ -20,16 +20,26 @@ describe('DashboardService', () => {
     const result = { role: 'ATTENDEE' };
     repositoryMocks.getAttendeeDashboard.mockResolvedValue(result);
 
-    await expect(dashboardService.getMyDashboard('attendee-id', UserRole.ATTENDEE)).resolves.toBe(result);
-    expect(repositoryMocks.getAttendeeDashboard).toHaveBeenCalledWith('attendee-id', expect.any(Date));
+    await expect(dashboardService.getMyDashboard('attendee-id', UserRole.ATTENDEE)).resolves.toBe(
+      result,
+    );
+    expect(repositoryMocks.getAttendeeDashboard).toHaveBeenCalledWith(
+      'attendee-id',
+      expect.any(Date),
+    );
   });
 
   it('routes organizer dashboard requests to organizer-scoped queries', async () => {
     const result = { role: 'ORGANIZER' };
     repositoryMocks.getOrganizerDashboard.mockResolvedValue(result);
 
-    await expect(dashboardService.getMyDashboard('organizer-id', UserRole.ORGANIZER)).resolves.toBe(result);
-    expect(repositoryMocks.getOrganizerDashboard).toHaveBeenCalledWith('organizer-id', expect.any(Date));
+    await expect(dashboardService.getMyDashboard('organizer-id', UserRole.ORGANIZER)).resolves.toBe(
+      result,
+    );
+    expect(repositoryMocks.getOrganizerDashboard).toHaveBeenCalledWith(
+      'organizer-id',
+      expect.any(Date),
+    );
   });
 
   it('routes admin dashboard requests to global admin statistics', async () => {
