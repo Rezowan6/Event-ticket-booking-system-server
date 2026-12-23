@@ -1,4 +1,6 @@
 import Stripe from 'stripe';
+import { env } from '../../../../configs/env.js';
+import { ApiError } from '../../../../utils/ApiError.js';
 import { getStripeClient } from './stripe.client.js';
 
 export interface StripeCheckoutLineItem {
@@ -63,6 +65,22 @@ export class StripeGateway {
         maxNetworkRetries: 2,
       },
     );
+  }
+
+  constructWebhookEvent(payload: Buffer, signature: string): Stripe.Event {
+    if (!env.STRIPE_WEBHOOK_SECRET.trim()) {
+      throw ApiError.serviceUnavailable('Stripe webhook is not configured');
+    }
+
+    try {
+      return getStripeClient().webhooks.constructEvent(
+        payload,
+        signature,
+        env.STRIPE_WEBHOOK_SECRET,
+      );
+    } catch {
+      throw ApiError.badRequest('Invalid Stripe webhook signature or payload');
+    }
   }
 
   expireCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
