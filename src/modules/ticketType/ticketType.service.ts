@@ -89,11 +89,17 @@ export class TicketTypeService {
     validateSalesWindow(salesStartAt, salesEndAt);
 
     try {
-      const result = await ticketTypeRepository.update(ticketTypeId, organizerId, {
-        ...input,
+      const updateInput: UpdateTicketTypeInput = {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.priceAmount !== undefined ? { priceAmount: input.priceAmount } : {}),
+        ...(input.currency !== undefined ? { currency: input.currency } : {}),
+        ...(input.totalQuantity !== undefined ? { totalQuantity: input.totalQuantity } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(salesStartAt !== undefined ? { salesStartAt } : {}),
         ...(salesEndAt !== undefined ? { salesEndAt } : {}),
-      });
+      };
+      const result = await ticketTypeRepository.update(ticketTypeId, organizerId, updateInput);
 
       if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Ticket type not found');
       if (result.kind === 'INVALID_EVENT_STATE') {
