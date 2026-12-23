@@ -1486,6 +1486,6 @@ Implementation-এর সময় official documentation-এর current version �
 - Public response uses a dedicated Prisma select and excludes organizerId, internal status and organizer relation.
 - Count and list share one where object and execute under PostgreSQL Repeatable Read.
 - Tests cover query defaults, normalization, invalid input, filters, stable sort, pagination and availability criteria.
-- No new runtime/development dependency and no schema migration are required; existing event indexes are reused.
+- Added reusable `src/utils/pagination.util.ts`; Event and User modules now share offset and metadata calculations. No new runtime/development dependency or schema migration is required; existing event indexes are reused.
 
 **Local verification remains mandatory:** run typecheck, lint, full tests and build against the checked-out branch before declaring Phase 9 complete.
