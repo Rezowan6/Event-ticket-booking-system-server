@@ -155,7 +155,7 @@ Revenue includes captured successful payments only; refunds and multi-currency v
 Any route, DTO, enum, pagination, cookie/CORS/CSRF, or payment lifecycle change updates this file and its byte-identical client mirror, both implementation plans, and relevant code/tests/README in the same change. Do not mark client/server alignment complete while the mirrors differ.
 
 
-### 4.1 Public event discovery query details (Phase 9)
+### Appendix — Public event discovery query details (Phase 9)
 
 `GET /events` accepts only these query parameters:
 
