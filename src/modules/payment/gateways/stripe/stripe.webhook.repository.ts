@@ -31,6 +31,12 @@ type CheckoutSessionEvent =
 const paymentInclude = {
   booking: {
     include: {
+      buyer: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
       items: {
         orderBy: [{ ticketTypeId: 'asc' as const }, { id: 'asc' as const }],
         include: {
@@ -48,12 +54,6 @@ const paymentInclude = {
             },
           },
         },
-      },
-    },
-    buyer: {
-      select: {
-        name: true,
-        email: true,
       },
     },
   },
