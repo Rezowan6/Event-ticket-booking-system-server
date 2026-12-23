@@ -25,6 +25,7 @@ CREATE TABLE "notification_outbox" (
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "available_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "locked_at" TIMESTAMP(3),
+    "last_attempt_at" TIMESTAMP(3),
     "sent_at" TIMESTAMP(3),
     "last_error" VARCHAR(500),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
