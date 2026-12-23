@@ -134,7 +134,7 @@ export class TicketTypeRepository {
           where: { id: ticketTypeId, event: { organizerId } },
           select: {
             ...ticketTypeSelect,
-            event: { select: { status: true, endsAt: true } },
+            event: { select: { status: true, startsAt: true } },
           },
         });
         if (!current) return { kind: 'NOT_FOUND' as const };
