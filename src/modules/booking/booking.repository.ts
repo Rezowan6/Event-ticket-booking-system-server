@@ -463,7 +463,7 @@ export class BookingRepository {
 
       await tx.auditLog.create({
         data: {
-          actorId: nextStatus === 'CANCELLED' ? buyerId : null,
+          actorId: nextStatus === 'CANCELLED' && action === 'CANCELLED' ? buyerId : null,
           action:
             action === 'CHECKOUT_FAILED' && nextStatus === 'CANCELLED'
               ? 'BOOKING_CHECKOUT_FAILED'
