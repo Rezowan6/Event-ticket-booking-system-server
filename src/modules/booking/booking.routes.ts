@@ -13,10 +13,11 @@ import {
 
 const bookingRoutes = Router();
 
-bookingRoutes.use(authenticate, authorize(UserRole.ATTENDEE));
+bookingRoutes.use(authenticate);
 
 bookingRoutes.post(
   '/bookings/checkout',
+  authorize(UserRole.ATTENDEE),
   validate({ body: createBookingBodySchema }),
   asyncHandler(bookingController.create),
 );
