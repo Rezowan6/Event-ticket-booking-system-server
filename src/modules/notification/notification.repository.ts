@@ -1,0 +1,120 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../database/prisma.js';
+import type { ClaimedNotification, EnqueueNotificationInput } from './notification.interface.js';
+
+const MAX_ATTEMPTS = 10;
+
+export async function enqueueNotification(
+  tx: Prisma.TransactionClient,
+  input: EnqueueNotificationInput,
+): Promise<void> {
+  await tx.notificationOutbox.upsert({
+    where: { dedupeKey: input.dedupeKey },
+    create: {
+      dedupeKey: input.dedupeKey,
+      type: input.type,
+      recipientEmail: input.recipientEmail,
+      payload: input.payload,
+    },
+    update: {},
+  });
+}
+
+export class NotificationRepository {
+  async claimDue(
+    now: Date,
+    staleBefore: Date,
+    batchSize: number,
+  ): Promise<ClaimedNotification[]> {
+    const candidates = await prisma.notificationOutbox.findMany({
+      where: {
+        OR: [
+          { status: 'PENDING', availableAt: { lte: now } },
+          { status: 'PROCESSING', lockedAt: { lte: staleBefore } },
+        ],
+      },
+      select: {
+        id: true,
+        dedupeKey: true,
+        type: true,
+        recipientEmail: true,
+        payload: true,
+        attempts: true,
+        lockedAt: true,
+        status: true,
+      },
+      orderBy: [{ availableAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: batchSize,
+    });
+
+    const claimed: ClaimedNotification[] = [];
+    for (const candidate of candidates) {
+      const lockCondition =
+        candidate.status === 'PENDING'
+          ? { status: 'PENDING' as const, availableAt: { lte: now } }
+          : { status: 'PROCESSING' as const, lockedAt: { lte: staleBefore } };
+
+      const result = await prisma.notificationOutbox.updateMany({
+        where: { id: candidate.id, ...lockCondition },
+        data: {
+          status: 'PROCESSING',
+          lockedAt: now,
+          attempts: { increment: 1 },
+        },
+      });
+
+      if (result.count !== 1) continue;
+
+      const row = await prisma.notificationOutbox.findUnique({
+        where: { id: candidate.id },
+        select: {
+          id: true,
+          dedupeKey: true,
+          type: true,
+          recipientEmail: true,
+          payload: true,
+          attempts: true,
+          lockedAt: true,
+        },
+      });
+      if (row) claimed.push(row);
+    }
+
+    return claimed;
+  }
+
+  async markSent(id: string, lockedAt: Date, now: Date): Promise<boolean> {
+    const result = await prisma.notificationOutbox.updateMany({
+      where: { id, status: 'PROCESSING', lockedAt },
+      data: {
+        status: 'SENT',
+        sentAt: now,
+        lockedAt: null,
+        lastError: null,
+      },
+    });
+    return result.count === 1;
+  }
+
+  async markFailed(
+    id: string,
+    lockedAt: Date,
+    attempts: number,
+    errorMessage: string,
+    now: Date,
+  ): Promise<void> {
+    const dead = attempts >= MAX_ATTEMPTS;
+    const backoffMs = Math.min(15 * 60_000 * 2 ** Math.max(attempts - 1, 0), 6 * 60 * 60_000);
+    await prisma.notificationOutbox.updateMany({
+      where: { id, status: 'PROCESSING', lockedAt },
+      data: {
+        status: dead ? 'DEAD' : 'PENDING',
+        availableAt: dead ? now : new Date(now.getTime() + backoffMs),
+        lockedAt: null,
+        lastError: errorMessage.slice(0, 500),
+      },
+    });
+  }
+}
+
+export const notificationRepository = new NotificationRepository();
