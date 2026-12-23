@@ -176,6 +176,71 @@ export class StripeWebhookRepository {
     return this.processEvent(event, now);
   }
 
+  async flagAmbiguousCheckoutForReview(
+    paymentId: string,
+    now = new Date(),
+  ): Promise<boolean> {
+    return prisma.$transaction(
+      async (tx) => {
+        const payment = await tx.payment.findUnique({
+          where: { id: paymentId },
+          include: paymentInclude,
+        });
+
+        if (
+          !payment ||
+          payment.status !== 'PENDING' ||
+          payment.booking.status !== 'PENDING_PAYMENT' ||
+          payment.stripeCheckoutSessionId ||
+          !payment.checkoutCreationStartedAt ||
+          (payment.booking.holdExpiresAt && payment.booking.holdExpiresAt > now)
+        ) {
+          return false;
+        }
+
+        const review = await tx.booking.updateMany({
+          where: {
+            id: payment.bookingId,
+            status: 'PENDING_PAYMENT',
+          },
+          data: {
+            status: 'PAYMENT_REVIEW',
+            paymentReviewReason: 'CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+            paymentReviewAt: now,
+            paymentReviewResolvedAt: null,
+            holdExpiresAt: null,
+          },
+        });
+
+        if (review.count !== 1) return false;
+
+        await this.releaseReservedInventory(tx, payment.booking.items);
+
+        await tx.auditLog.create({
+          data: {
+            actorId: null,
+            action: 'STRIPE_CHECKOUT_CREATION_OUTCOME_UNKNOWN',
+            entityType: 'PAYMENT',
+            entityId: payment.id,
+            metadata: {
+              bookingId: payment.bookingId,
+              checkoutCreationStartedAt: payment.checkoutCreationStartedAt.toISOString(),
+              checkoutExpiresAt: payment.checkoutExpiresAt?.toISOString() ?? null,
+              reason: 'Stripe idempotency retention window elapsed without a persisted Session ID',
+            },
+          },
+        });
+
+        return true;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 5_000,
+        timeout: 10_000,
+      },
+    );
+  }
+
   private expectedLiveMode(): boolean {
     // Stripe event livemode is checked against the key mode by the webhook service.
     return env.STRIPE_MODE === 'live';
