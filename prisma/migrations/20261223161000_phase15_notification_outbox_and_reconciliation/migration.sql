@@ -53,3 +53,6 @@ ON "notification_outbox"("status", "available_at");
 
 CREATE INDEX "notification_outbox_status_locked_at_idx"
 ON "notification_outbox"("status", "locked_at");
+
+CREATE INDEX "notification_outbox_status_last_attempt_at_idx"
+ON "notification_outbox"("status", "last_attempt_at");
