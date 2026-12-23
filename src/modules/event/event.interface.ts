@@ -43,6 +43,22 @@ export interface OrganizerEventListQuery {
   pageSize: number;
 }
 
+export type PublicEventSortField = 'startsAt' | 'createdAt' | 'title';
+export type SortOrder = 'asc' | 'desc';
+
+export interface PublicEventListQuery {
+  search?: string;
+  city?: string;
+  category?: EventCategory;
+  from?: string;
+  to?: string;
+  availableOnly: boolean;
+  sortBy: PublicEventSortField;
+  sortOrder: SortOrder;
+  page: number;
+  pageSize: number;
+}
+
 export interface EventMutationContext {
   organizerId: string;
 }
