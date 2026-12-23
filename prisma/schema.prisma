@@ -174,6 +174,7 @@ model Booking {
   totalAmount             Int           @map("total_amount")
   currency                String        @db.VarChar(3)
   idempotencyKey          String?       @map("idempotency_key") @db.VarChar(128)
+  idempotencyRequestHash  String?       @map("idempotency_request_hash") @db.Char(64)
   holdExpiresAt           DateTime?     @map("hold_expires_at")
   paymentReviewReason     String?       @map("payment_review_reason") @db.Text
   paymentReviewAt         DateTime?     @map("payment_review_at")
