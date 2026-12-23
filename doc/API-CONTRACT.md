@@ -1,0 +1,155 @@
+# Event Ticket Booking System — Shared API Contract
+
+> Canonical contract: `Rezowan6/Event-ticket-booking-system-server/doc/API-CONTRACT.md`.
+> The client repository must keep an identical mirror at `doc/API-CONTRACT.md`.
+> Any intentional change must update this file and both implementation plans in the same change.
+
+## 1. Base path and envelopes
+
+All routes are relative to `/api/v1`.
+
+```ts
+interface ApiResponse<T> {
+  success: true;
+  message: string;
+  data: T;
+  meta?: { page: number; pageSize: number; totalItems: number; totalPages: number };
+}
+interface ApiErrorResponse {
+  success: false;
+  message: string;
+  code?: string;
+  requestId?: string;
+  errors?: Array<{ field?: string; message: string }>;
+}
+```
+
+Paginated endpoints return the current page array directly in `data`; pagination values are in `meta`. Never add a second `{ items: ... }` wrapper.
+
+HTTP status policy: 400 validation, 401 unauthenticated/blocked, 403 forbidden, 404 missing/non-disclosed, 409 inventory/state/idempotency conflict, 422 domain validation, 429 rate limit, 500 unexpected error.
+
+## 2. Shared enums
+
+```ts
+type UserRole = "ATTENDEE" | "ORGANIZER" | "ADMIN";
+type UserStatus = "ACTIVE" | "BLOCKED";
+type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+type BookingStatus = "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED" | "REFUND_PENDING" | "REFUNDED" | "PAYMENT_REVIEW";
+type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "REFUND_PENDING" | "REFUNDED";
+type TicketStatus = "ACTIVE" | "USED" | "CANCELLED";
+```
+
+`PAYMENT_REVIEW` is only a `BookingStatus`, never a `PaymentStatus`. It may coexist with Payment `SUCCEEDED` but never issues a ticket or fulfills the booking.
+
+## 3. Authentication
+
+| Method | Route | Request | Success data |
+|---|---|---|---|
+| POST | `/auth/register` | `{ name, email, password }` | `PublicUser` (201); no session is created |
+| POST | `/auth/login` | `{ email, password }` | `{ accessToken }` + HttpOnly refresh cookie |
+| POST | `/auth/google` | `{ idToken }` | `{ accessToken }` + HttpOnly refresh cookie |
+| POST | `/auth/refresh` | Refresh cookie + CSRF/origin validation | `{ accessToken }` + rotated cookie |
+| POST | `/auth/logout` | Refresh cookie + CSRF/origin validation | `{ loggedOut: true }`; clear cookie |
+| GET | `/auth/me` | Bearer access token | `PublicUser` |
+
+`PublicUser` contains `id`, `name`, `email`, `role`, and `status` (plus safe public timestamps if returned). Register never accepts a role; all public signups become `ATTENDEE`. After login, Google login, or refresh, client calls `/auth/me` for the authoritative user and role. Refresh token is never readable by JavaScript; access JWT stays in client memory and is sent as a Bearer header.
+
+## 4. Events and TicketTypes
+
+`Event.category` is required on create, optional on update, normalized lowercase slug, stored as `String @db.VarChar(50)`, allowlist: `concert`, `conference`, `sports`, `festival`, `theater`, `workshop`, `exhibition`, `meetup`, `other`. Event create/update and `GET /events?category=` share the exact server constant and Zod validation.
+
+| Method | Route | Access / contract |
+|---|---|---|
+| GET | `/events` | Public published events; query `search`, `city`, `category`, `from`, `to`, `sortBy`, `sortOrder`, `page`, `pageSize` |
+| GET | `/events/:eventId` | Public published event details |
+| GET | `/organizer/events` | Own Organizer events, paginated |
+| POST | `/events` | Organizer creates DRAFT; `category` required; server sets organizer/status/slug |
+| PATCH | `/events/:eventId` | Owner Organizer; category optional |
+| DELETE | `/events/:eventId` | Owner Organizer; hard delete only without historical dependencies |
+| POST | `/events/:eventId/publish` | Owner Organizer; dedicated transition |
+| POST | `/events/:eventId/cancel` | Owner Organizer/Admin policy |
+| GET | `/events/:eventId/ticket-types` | Public if published; otherwise owner/admin |
+| POST | `/events/:eventId/ticket-types` | Event owner Organizer |
+| PATCH | `/ticket-types/:ticketTypeId` | Event owner Organizer |
+| DELETE | `/ticket-types/:ticketTypeId` | Event owner Organizer; deactivate if history exists |
+
+Event create fields: `title`, `category`, `description`, `venue`, `city`, `startsAt`, `endsAt`, `timezone`, optional `imageUrl`. Do not send `organizerId`, `status`, or `slug`. TicketType fields include `name`, optional `description`, integer `priceAmount` (minor units), `currency`, `totalQuantity`, optional sales window, and `isActive` where permitted. Inventory counters are server-managed and read-only to clients.
+
+Event list default is `page=1`, `pageSize=12`, maximum pageSize 50. Sorting is allowlisted and deterministic. Invalid dates/category/sort/page return `400 VALIDATION_ERROR`. List data is `EventSummary[]` with pagination in `meta`.
+
+## 5. Booking, payment, and ticket
+
+`POST /bookings/checkout` requires an authenticated active ATTENDEE, `Idempotency-Key`, and body:
+
+```json
+{ "items": [{ "ticketTypeId": "ticket-type-id", "quantity": 2 }] }
+```
+
+Never send price, unitPrice, totalAmount, currency, buyerId, organizerId, bookingStatus, or paymentStatus. Server computes price and reserves inventory from the database.
+
+Checkout success `data`:
+
+```ts
+interface CreateCheckoutResponse { bookingId: string; bookingCode: string; checkoutUrl: string; }
+```
+
+Browser response does not need `checkoutSessionId`. `checkoutUrl` must be HTTPS and validated against the configured Stripe Checkout host. Same idempotency key + same payload returns the existing checkout result; different payload with the same key conflicts.
+
+| Method | Route | Access / contract |
+|---|---|---|
+| GET | `/bookings/me` | Attendee's own paginated bookings |
+| GET | `/bookings/:bookingId` | Buyer/owner Organizer/Admin under scoped access; includes booking and Payment statuses |
+| POST | `/bookings/:bookingId/cancel` | Booking owner when policy permits |
+| GET | `/payments/me` | Attendee's own paginated payments |
+| GET | `/tickets/me` | Attendee's own issued tickets |
+| GET | `/events/:eventId/tickets` | Event owner Organizer/Admin |
+| POST | `/events/:eventId/check-in` | Event owner Organizer; atomic one-time check-in |
+
+Stripe return URLs:
+
+- Success: `/checkout/success?bookingId=<bookingId>&session_id={CHECKOUT_SESSION_ID}`
+- Cancel: `/checkout/cancel?bookingId=<bookingId>`
+
+`bookingId` is only an authenticated lookup reference. `session_id` is optional reference data, never payment proof. Client fetches `GET /bookings/:bookingId`; verified Stripe webhooks alone confirm bookings and issue tickets.
+
+## 6. Late payment and Admin refund
+
+After inventory release, a verified late payment transitions Booking to `PAYMENT_REVIEW`; Payment may be `SUCCEEDED`, but no ticket is issued and inventory is not mutated. Hiring MVP uses Admin-reviewed full refund.
+
+`POST /admin/bookings/:bookingId/refund` is Admin-only, request `{ reason: string }`, idempotent, and requires an eligible payment-review booking (at minimum Booking `PAYMENT_REVIEW` + Payment `SUCCEEDED`). Success sets both Booking and Payment to `REFUND_PENDING` and returns:
+
+```ts
+{ bookingId: string, bookingStatus: "REFUND_PENDING", paymentStatus: "REFUND_PENDING" }
+```
+
+Only verified Stripe refund webhook changes state to `REFUNDED`. Initiation alone is not confirmation. Actor, reason, provider reference, and transition are audited. Partial refunds are out of scope.
+
+## 7. Dashboard and Admin
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/dashboard/me` | Authenticated; scoped to current role |
+| GET | `/admin/users` | Admin; search/filter/sort/pagination |
+| PATCH | `/admin/users/:userId/role` | Admin; audit + last-admin guard |
+| PATCH | `/admin/users/:userId/status` | Admin; block/unblock + session revoke |
+| GET | `/admin/events` | Admin, paginated |
+| GET | `/admin/bookings` | Admin, paginated |
+| GET | `/admin/payments` | Admin, paginated |
+| POST | `/admin/bookings/:bookingId/refund` | Admin, eligible full refund |
+
+Revenue includes captured successful payments only; refunds and multi-currency values are separated. Organizer data is scoped to that organizer's events.
+
+## 8. Client status rendering
+
+- Booking `CONFIRMED` + Payment `SUCCEEDED`: paid/confirmed; show server-issued tickets.
+- Booking `PENDING_PAYMENT`: processing; bounded polling allowed.
+- Booking `EXPIRED` or `CANCELLED`: non-success; no tickets.
+- Booking `PAYMENT_REVIEW` + Payment `SUCCEEDED`: “Payment received — under review”; no ticket and no fulfillment success.
+- Booking/Payment `REFUND_PENDING`: refund processing.
+- Booking/Payment `REFUNDED`: refund confirmed only after webhook-driven backend state.
+- Payment `FAILED` is not a BookingStatus; never merge the enums.
+- Stop polling on terminal state or bounded timeout; allow manual refresh.
+
+## 9. Contract change procedure
+
+Any route, DTO, enum, pagination, cookie/CORS/CSRF, or payment lifecycle change updates this file and its byte-identical client mirror, both implementation plans, and relevant code/tests/README in the same change. Do not mark client/server alignment complete while the mirrors differ.
