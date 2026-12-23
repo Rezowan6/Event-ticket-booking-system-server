@@ -27,5 +27,13 @@ export const loginBodySchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const googleLoginBodySchema = z.object({
+  idToken: z
+    .string()
+    .trim()
+    .min(1, 'Google ID token is required')
+    .max(16_384, 'Google ID token is too large'),
+});
+
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
