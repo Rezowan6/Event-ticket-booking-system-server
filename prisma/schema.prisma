@@ -61,6 +61,18 @@ enum WebhookProcessingStatus {
   FAILED
 }
 
+enum NotificationOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  DEAD
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  REFUND_CONFIRMED
+}
+
 model User {
   id              String     @id @default(uuid()) @db.Uuid
   name            String     @db.VarChar(120)
@@ -221,6 +233,7 @@ model Payment {
   stripeCheckoutSessionUrl String?       @map("stripe_checkout_session_url") @db.Text
   checkoutCreationStartedAt DateTime?    @map("checkout_creation_started_at")
   checkoutExpiresAt        DateTime?     @map("checkout_expires_at")
+  stripeReconciledAt       DateTime?     @map("stripe_reconciled_at")
   stripePaymentIntentId   String?       @unique @map("stripe_payment_intent_id") @db.VarChar(255)
   failureReason           String?       @map("failure_reason") @db.Text
   createdAt               DateTime      @default(now()) @map("created_at")
@@ -282,4 +295,24 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+model NotificationOutbox {
+  id            String                  @id @default(uuid()) @db.Uuid
+  dedupeKey     String                  @unique @map("dedupe_key") @db.VarChar(191)
+  type          NotificationType
+  recipientEmail String                 @map("recipient_email") @db.VarChar(255)
+  payload       Json
+  status        NotificationOutboxStatus @default(PENDING)
+  attempts      Int                     @default(0)
+  availableAt   DateTime                @default(now()) @map("available_at")
+  lockedAt      DateTime?               @map("locked_at")
+  sentAt        DateTime?               @map("sent_at")
+  lastError     String?                 @map("last_error") @db.VarChar(500)
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+
+  @@index([status, availableAt])
+  @@index([status, lockedAt])
+  @@map("notification_outbox")
 }
