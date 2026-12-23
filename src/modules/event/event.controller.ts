@@ -5,6 +5,7 @@ import type {
   CreateEventBody,
   EventIdParams,
   OrganizerEventListQueryParams,
+  PublicEventListQueryParams,
   UpdateEventBody,
 } from './event.validation.js';
 
@@ -22,7 +23,6 @@ export class EventController {
 
   getPublicEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const event = await eventService.getPublicEvent(eventId);
 
     sendResponse({
@@ -32,9 +32,20 @@ export class EventController {
     });
   };
 
+  listPublicEvents = async (req: Request, res: Response): Promise<void> => {
+    const query = req.query as unknown as PublicEventListQueryParams;
+    const result = await eventService.listPublicEvents(query);
+
+    sendResponse({
+      res,
+      message: 'Public events fetched successfully',
+      data: result.data,
+      meta: result.meta,
+    });
+  };
+
   getOrganizerEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const event = await eventService.getOrganizerEvent(eventId, req.user!.id);
 
     sendResponse({
@@ -46,7 +57,6 @@ export class EventController {
 
   listOrganizerEvents = async (req: Request, res: Response): Promise<void> => {
     const query = req.query as unknown as OrganizerEventListQueryParams;
-
     const result = await eventService.listOrganizerEvents(req.user!.id, query);
 
     sendResponse({
@@ -59,7 +69,6 @@ export class EventController {
 
   updateEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const event = await eventService.updateEvent(
       eventId,
       req.user!.id,
@@ -75,7 +84,6 @@ export class EventController {
 
   publishEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const event = await eventService.publishEvent(eventId, req.user!.id);
 
     sendResponse({
@@ -87,7 +95,6 @@ export class EventController {
 
   cancelEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const event = await eventService.cancelEvent(eventId, req.user!.id);
 
     sendResponse({
@@ -99,7 +106,6 @@ export class EventController {
 
   deleteEvent = async (req: Request, res: Response): Promise<void> => {
     const { eventId } = req.params as unknown as EventIdParams;
-
     const result = await eventService.deleteEvent(eventId, req.user!.id);
 
     sendResponse({
