@@ -6,6 +6,7 @@ import { asyncHandler } from '../../middlewares/asyncHandler.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { eventController } from './event.controller.js';
 import {
+  adminEventListQuerySchema,
   createEventBodySchema,
   eventIdParamsSchema,
   organizerEventListQuerySchema,
@@ -14,6 +15,7 @@ import {
 } from './event.validation.js';
 
 const eventRoutes = Router();
+const adminEventRoutes = Router();
 
 // Public discovery must be registered before the parameterized event detail route.
 eventRoutes.get(
@@ -88,4 +90,11 @@ eventRoutes.delete(
   asyncHandler(eventController.deleteEvent),
 );
 
-export { eventRoutes };
+adminEventRoutes.use(authenticate, authorize(UserRole.ADMIN));
+adminEventRoutes.get(
+  '/',
+  validate({ query: adminEventListQuerySchema }),
+  asyncHandler(eventController.listAdminEvents),
+);
+
+export { eventRoutes, adminEventRoutes };

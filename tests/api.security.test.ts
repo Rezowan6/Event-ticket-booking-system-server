@@ -37,12 +37,15 @@ const mocks = vi.hoisted(() => ({
     publishEvent: vi.fn(),
     cancelEvent: vi.fn(),
     deleteEvent: vi.fn(),
+    listAdminEvents: vi.fn(),
   },
   booking: {
     createBooking: vi.fn(),
     listMyBookings: vi.fn(),
     getMyBooking: vi.fn(),
     cancelMyBooking: vi.fn(),
+    listAdminBookings: vi.fn(),
+    listOrganizerEventBookings: vi.fn(),
   },
 }));
 
@@ -137,10 +140,25 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     });
     mocks.auth.logout.mockResolvedValue(undefined);
     mocks.auth.me.mockResolvedValue(attendee);
+    mocks.user.getMyProfile.mockResolvedValue(attendee);
+    mocks.user.updateMyProfile.mockResolvedValue(attendee);
     mocks.user.listUsers.mockResolvedValue({
       data: [],
       meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
     });
+    mocks.event.listAdminEvents.mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    });
+    mocks.booking.listAdminBookings.mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    });
+    mocks.booking.listOrganizerEventBookings.mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    });
+    mocks.event.cancelEvent.mockResolvedValue({ id: 'event-id', status: 'CANCELLED' });
     mocks.event.listPublicEvents.mockResolvedValue({
       data: [],
       meta: { page: 1, pageSize: 12, totalItems: 0, totalPages: 0 },
@@ -299,4 +317,132 @@ describe('Phase 16 HTTP authorization and validation boundaries', () => {
     expect(firstTwentyNine.every((response) => response.status === 200)).toBe(true);
     expect(thirtieth.status).toBe(429);
   });
+  it('serves profile DTOs through the documented authenticated endpoints', async () => {
+    const getResponse = await request('/api/v1/users/me', {
+      headers: { authorization: bearer(attendee.id) },
+    });
+    const patchResponse = await request('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: {
+        authorization: bearer(attendee.id),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'Updated Attendee' }),
+    });
+
+    expect(getResponse.status).toBe(200);
+    expect(patchResponse.status).toBe(200);
+    expect(mocks.user.getMyProfile).toHaveBeenCalledWith(attendee.id);
+    expect(mocks.user.updateMyProfile).toHaveBeenCalledWith(attendee.id, { name: 'Updated Attendee' });
+  });
+
+  it('protects Admin event and booking lists with the Admin role', async () => {
+    const attendeeEvents = await request('/api/v1/admin/events', {
+      headers: { authorization: bearer(attendee.id) },
+    });
+    const adminEvents = await request('/api/v1/admin/events', {
+      headers: { authorization: bearer(admin.id) },
+    });
+    const adminBookings = await request('/api/v1/admin/bookings', {
+      headers: { authorization: bearer(admin.id) },
+    });
+
+    expect(attendeeEvents.status).toBe(403);
+    expect(adminEvents.status).toBe(200);
+    expect(adminBookings.status).toBe(200);
+    expect(mocks.event.listAdminEvents).toHaveBeenCalledOnce();
+    expect(mocks.booking.listAdminBookings).toHaveBeenCalledOnce();
+  });
+
+  it('allows only Organizers to request their event booking list', async () => {
+    const eventId = '00000000-0000-4000-8000-000000000123';
+    const attendeeResponse = await request(`/api/v1/organizer/events/${eventId}/bookings`, {
+      headers: { authorization: bearer(attendee.id) },
+    });
+    const organizerResponse = await request(`/api/v1/organizer/events/${eventId}/bookings`, {
+      headers: { authorization: bearer(organizer.id) },
+    });
+
+    expect(attendeeResponse.status).toBe(403);
+    expect(organizerResponse.status).toBe(200);
+    expect(mocks.booking.listOrganizerEventBookings).toHaveBeenCalledWith(
+      eventId,
+      organizer.id,
+      expect.objectContaining({ page: 1, pageSize: 10 }),
+    );
+  });
+
+  it('keeps event cancellation Organizer-only as implemented by the server', async () => {
+    const eventId = '00000000-0000-4000-8000-000000000123';
+    const adminResponse = await request(`/api/v1/events/${eventId}/cancel`, {
+      method: 'POST',
+      headers: { authorization: bearer(admin.id) },
+    });
+    const organizerResponse = await request(`/api/v1/events/${eventId}/cancel`, {
+      method: 'POST',
+      headers: { authorization: bearer(organizer.id) },
+    });
+
+    expect(adminResponse.status).toBe(403);
+    expect(organizerResponse.status).toBe(200);
+    expect(mocks.event.cancelEvent).toHaveBeenCalledWith(eventId, organizer.id);
+  });
+
+  it('treats SQL-injection-like search text as a literal validated search value', async () => {
+    const search = "' OR 1=1 --";
+    const response = await request(`/api/v1/events?search=${encodeURIComponent(search)}`);
+
+    expect(response.status).toBe(200);
+    expect(mocks.event.listPublicEvents).toHaveBeenCalledWith(
+      expect.objectContaining({ search }),
+    );
+  });
+
+  it('returns the hosted checkout URL without exposing raw Stripe identifiers', async () => {
+    const payment = {
+      id: 'payment-id',
+      provider: 'stripe',
+      status: 'PENDING',
+      amount: 2_000,
+      currency: 'usd',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    mocks.booking.createBooking.mockResolvedValue({
+      booking: {
+        id: 'booking-id',
+        bookingCode: 'AABBCCDDEEFF001122334455',
+        status: 'PENDING_PAYMENT',
+        totalAmount: 2_000,
+        currency: 'usd',
+        items: [],
+        payments: [payment],
+      },
+      checkoutUrl: 'https://checkout.stripe.com/c/pay/test',
+      checkoutExpiresAt: new Date(Date.now() + 60_000),
+      replayed: false,
+    });
+
+    const response = await request('/api/v1/bookings/checkout', {
+      method: 'POST',
+      headers: {
+        authorization: bearer(attendee.id),
+        'content-type': 'application/json',
+        'Idempotency-Key': 'phase16-checkout-contract',
+      },
+      body: JSON.stringify({
+        items: [{ ticketTypeId: '00000000-0000-4000-8000-000000000001', quantity: 1 }],
+      }),
+    });
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    const serialized = JSON.stringify(body);
+
+    expect(response.status).toBe(201);
+    expect(body.data.checkoutUrl).toBe('https://checkout.stripe.com/c/pay/test');
+    expect(body.data.bookingId).toBe('booking-id');
+    expect(serialized).not.toContain('checkoutSessionId');
+    expect(serialized).not.toContain('stripeCheckoutSessionId');
+    expect(serialized).not.toContain('stripePaymentIntentId');
+  });
+
 });

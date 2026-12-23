@@ -43,6 +43,19 @@ export interface OrganizerEventListQuery {
   pageSize: number;
 }
 
+export interface AdminEventListQuery {
+  search?: string;
+  status?: EventStatus;
+  category?: EventCategory;
+  organizerId?: string;
+  from?: string;
+  to?: string;
+  sortBy: 'createdAt' | 'updatedAt' | 'startsAt' | 'title' | 'status';
+  sortOrder: SortOrder;
+  page: number;
+  pageSize: number;
+}
+
 export type PublicEventSortField = 'startsAt' | 'createdAt' | 'title';
 export type SortOrder = 'asc' | 'desc';
 

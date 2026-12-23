@@ -7,11 +7,15 @@ import { validate } from '../../middlewares/validate.middleware.js';
 import { bookingController } from './booking.controller.js';
 import {
   bookingIdParamsSchema,
+  adminBookingListQuerySchema,
   bookingListQuerySchema,
   createBookingBodySchema,
+  organizerEventBookingListQuerySchema,
+  organizerEventIdParamsSchema,
 } from './booking.validation.js';
 
 const bookingRoutes = Router();
+const adminBookingRoutes = Router();
 
 bookingRoutes.use(authenticate);
 
@@ -20,6 +24,16 @@ bookingRoutes.post(
   authorize(UserRole.ATTENDEE),
   validate({ body: createBookingBodySchema }),
   asyncHandler(bookingController.create),
+);
+
+bookingRoutes.get(
+  '/organizer/events/:eventId/bookings',
+  authorize(UserRole.ORGANIZER),
+  validate({
+    params: organizerEventIdParamsSchema,
+    query: organizerEventBookingListQuerySchema,
+  }),
+  asyncHandler(bookingController.listForOrganizerEvent),
 );
 
 bookingRoutes.get(
@@ -40,4 +54,11 @@ bookingRoutes.post(
   asyncHandler(bookingController.cancelMine),
 );
 
-export { bookingRoutes };
+adminBookingRoutes.use(authenticate, authorize(UserRole.ADMIN));
+adminBookingRoutes.get(
+  '/',
+  validate({ query: adminBookingListQuerySchema }),
+  asyncHandler(bookingController.listAdmin),
+);
+
+export { bookingRoutes, adminBookingRoutes };

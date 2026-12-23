@@ -8,7 +8,11 @@ import {
   isBookingHoldExpired,
 } from './booking.policy.js';
 import { bookingRepository, type CreateBookingRepositoryResult } from './booking.repository.js';
-import type { BookingListQuery, CreateBookingInput } from './booking.interface.js';
+import type {
+  BookingListQuery,
+  BookingManagementListQuery,
+  CreateBookingInput,
+} from './booking.interface.js';
 import { idempotencyKeySchema } from './booking.validation.js';
 import { paymentService } from '../payment/payment.service.js';
 
@@ -104,6 +108,20 @@ export class BookingService {
 
   async listMyBookings(buyerId: string, query: BookingListQuery) {
     return bookingRepository.listMyBookings(buyerId, query);
+  }
+
+  listAdminBookings(query: BookingManagementListQuery) {
+    return bookingRepository.listAdminBookings(query);
+  }
+
+  async listOrganizerEventBookings(
+    eventId: string,
+    organizerId: string,
+    query: BookingManagementListQuery,
+  ) {
+    const result = await bookingRepository.listOrganizerEventBookings(eventId, organizerId, query);
+    if (!result) throw ApiError.notFound('Event not found');
+    return result;
   }
 
   async getMyBooking(bookingId: string, buyerId: string) {

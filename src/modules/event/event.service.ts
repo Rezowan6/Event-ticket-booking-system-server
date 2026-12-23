@@ -3,6 +3,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { isPrismaError } from '../../utils/prisma.util.js';
 import { eventRepository } from './event.repository.js';
 import type {
+  AdminEventListQuery,
   CreateEventInput,
   OrganizerEventListQuery,
   PublicEventListQuery,
@@ -92,6 +93,10 @@ export class EventService {
 
   listPublicEvents(query: PublicEventListQuery) {
     return eventRepository.listPublicEvents(query);
+  }
+
+  listAdminEvents(query: AdminEventListQuery) {
+    return eventRepository.listAdminEvents(query);
   }
 
   async updateEvent(

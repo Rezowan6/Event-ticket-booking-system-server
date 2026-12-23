@@ -12,6 +12,19 @@ export interface BookingListQuery {
   pageSize: number;
 }
 
+export interface BookingManagementListQuery {
+  page: number;
+  pageSize: number;
+  status?: import('@prisma/client').BookingStatus;
+  paymentStatus?: import('@prisma/client').PaymentStatus;
+  currency?: string;
+  search?: string;
+  from?: Date;
+  to?: Date;
+  sortBy: 'createdAt' | 'updatedAt' | 'totalAmount' | 'bookingCode';
+  sortOrder: 'asc' | 'desc';
+}
+
 export interface CreateBookingRepositoryInput {
   buyerId: string;
   idempotencyKey: string;

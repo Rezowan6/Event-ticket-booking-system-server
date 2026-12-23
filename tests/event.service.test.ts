@@ -6,6 +6,7 @@ const repositoryMocks = vi.hoisted(() => ({
   findOrganizerById: vi.fn(),
   listOrganizerEvents: vi.fn(),
   listPublicEvents: vi.fn(),
+  listAdminEvents: vi.fn(),
   update: vi.fn(),
   publish: vi.fn(),
   cancel: vi.fn(),
@@ -46,6 +47,25 @@ describe('EventService - Phase 7', () => {
       meta: { page: 2, pageSize: 20, totalItems: 0, totalPages: 0 },
     });
     expect(repositoryMocks.listPublicEvents).toHaveBeenCalledWith(query);
+  });
+
+  it('delegates Admin event filters to the paginated repository query', async () => {
+    const query = {
+      status: 'PUBLISHED' as const,
+      category: 'conference' as const,
+      sortBy: 'createdAt' as const,
+      sortOrder: 'desc' as const,
+      page: 1,
+      pageSize: 10,
+    };
+    const result = {
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    };
+    repositoryMocks.listAdminEvents.mockResolvedValue(result);
+
+    await expect(eventService.listAdminEvents(query)).resolves.toEqual(result);
+    expect(repositoryMocks.listAdminEvents).toHaveBeenCalledWith(query);
   });
 
   it('does not expose unpublished events publicly', async () => {

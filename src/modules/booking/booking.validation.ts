@@ -1,4 +1,6 @@
+import { BookingStatus, PaymentStatus } from '@prisma/client';
 import { z } from 'zod';
+import { eventIdParamsSchema } from '../../utils/validation.util.js';
 
 const bookingItemSchema = z
   .object({
@@ -36,6 +38,29 @@ export const bookingIdParamsSchema = z
   })
   .strict();
 
+const bookingManagementListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+    status: z.nativeEnum(BookingStatus).optional(),
+    paymentStatus: z.nativeEnum(PaymentStatus).optional(),
+    currency: z.string().trim().toLowerCase().regex(/^[a-z]{3}$/).optional(),
+    search: z.string().trim().min(1).max(120).optional(),
+    from: z.coerce.date().optional(),
+    to: z.coerce.date().optional(),
+    sortBy: z.enum(['createdAt', 'updatedAt', 'totalAmount', 'bookingCode']).default('createdAt'),
+    sortOrder: z.enum(['asc', 'desc']).default('desc'),
+  })
+  .strict()
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: 'from must be earlier than or equal to to',
+    path: ['from'],
+  });
+
+export const adminBookingListQuerySchema = bookingManagementListQuerySchema;
+export const organizerEventBookingListQuerySchema = bookingManagementListQuerySchema;
+export const organizerEventIdParamsSchema = eventIdParamsSchema;
+
 export const bookingListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -46,3 +71,5 @@ export const bookingListQuerySchema = z
 export type CreateBookingBody = z.infer<typeof createBookingBodySchema>;
 export type BookingIdParams = z.infer<typeof bookingIdParamsSchema>;
 export type BookingListQueryParams = z.infer<typeof bookingListQuerySchema>;
+export type BookingManagementListQueryParams = z.infer<typeof bookingManagementListQuerySchema>;
+export type OrganizerEventIdParams = z.infer<typeof organizerEventIdParamsSchema>;

@@ -2,6 +2,7 @@ import { Prisma, type EventStatus } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
 import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
 import type {
+  AdminEventListQuery,
   CreateEventInput,
   OrganizerEventListQuery,
   PublicEventListQuery,
@@ -29,6 +30,13 @@ const eventSelect = {
       id: true,
       name: true,
     },
+  },
+} satisfies Prisma.EventSelect;
+
+const adminEventSelect = {
+  ...eventSelect,
+  _count: {
+    select: { ticketTypes: true, issuedTickets: true },
   },
 } satisfies Prisma.EventSelect;
 
@@ -446,6 +454,64 @@ export class EventRepository {
         timeout: 10_000,
       },
     );
+  }
+  async listAdminEvents(query: AdminEventListQuery) {
+    const where: Prisma.EventWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.organizerId ? { organizerId: query.organizerId } : {}),
+      ...(query.from || query.to
+        ? {
+            startsAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { title: { contains: query.search, mode: 'insensitive' } },
+              { slug: { contains: query.search, mode: 'insensitive' } },
+              { description: { contains: query.search, mode: 'insensitive' } },
+              { venue: { contains: query.search, mode: 'insensitive' } },
+              { city: { contains: query.search, mode: 'insensitive' } },
+              { organizer: { is: { name: { contains: query.search, mode: 'insensitive' } } } },
+              { organizer: { is: { email: { contains: query.search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
+    };
+
+    const orderBy: Prisma.EventOrderByWithRelationInput =
+      query.sortBy === 'createdAt'
+        ? { createdAt: query.sortOrder }
+        : query.sortBy === 'updatedAt'
+          ? { updatedAt: query.sortOrder }
+          : query.sortBy === 'startsAt'
+            ? { startsAt: query.sortOrder }
+            : query.sortBy === 'title'
+              ? { title: query.sortOrder }
+              : { status: query.sortOrder };
+
+    const [data, totalItems] = await prisma.$transaction(
+      [
+        prisma.event.findMany({
+          where,
+          select: adminEventSelect,
+          orderBy: [orderBy, { id: 'asc' }],
+          skip: getPaginationOffset(query.page, query.pageSize),
+          take: query.pageSize,
+        }),
+        prisma.event.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    return {
+      data,
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
+    };
   }
 }
 

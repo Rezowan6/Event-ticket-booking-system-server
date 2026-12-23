@@ -1,3 +1,4 @@
+import { EventStatus } from '@prisma/client';
 import { z } from 'zod';
 import { EVENT_CATEGORIES } from './event.interface.js';
 
@@ -97,8 +98,33 @@ export const publicEventListQuerySchema = z
     }
   });
 
+export const adminEventListQuerySchema = z
+  .object({
+    search: z.string().trim().min(1).max(100).optional(),
+    status: z.nativeEnum(EventStatus).optional(),
+    category: categorySchema.optional(),
+    organizerId: z.string().uuid().optional(),
+    from: dateTimeSchema.optional(),
+    to: dateTimeSchema.optional(),
+    sortBy: z.enum(['createdAt', 'updatedAt', 'startsAt', 'title', 'status']).default('createdAt'),
+    sortOrder: z.enum(['asc', 'desc']).default('desc'),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.from && data.to && new Date(data.from).getTime() > new Date(data.to).getTime()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: 'The to date must be on or after the from date',
+      });
+    }
+  });
+
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 export type UpdateEventBody = z.infer<typeof updateEventBodySchema>;
 export type EventIdParams = z.infer<typeof eventIdParamsSchema>;
 export type OrganizerEventListQueryParams = z.infer<typeof organizerEventListQuerySchema>;
 export type PublicEventListQueryParams = z.infer<typeof publicEventListQuerySchema>;
+export type AdminEventListQueryParams = z.infer<typeof adminEventListQuerySchema>;

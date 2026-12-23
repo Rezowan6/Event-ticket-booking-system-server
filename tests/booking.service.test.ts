@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const repositoryMocks = vi.hoisted(() => ({
   createHold: vi.fn(),
   listMyBookings: vi.fn(),
+  listAdminBookings: vi.fn(),
+  listOrganizerEventBookings: vi.fn(),
   findMyBooking: vi.fn(),
   cancelPendingBooking: vi.fn(),
   expirePendingBooking: vi.fn(),
@@ -139,6 +141,51 @@ describe('BookingService - Phase 10', () => {
       statusCode: 409,
       code: 'CONFLICT',
     });
+  });
+
+  it('delegates Admin booking filters to the paginated repository query', async () => {
+    const query = {
+      page: 1,
+      pageSize: 10,
+      sortBy: 'createdAt' as const,
+      sortOrder: 'desc' as const,
+    };
+    const result = {
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    };
+    repositoryMocks.listAdminBookings.mockResolvedValue(result);
+
+    await expect(bookingService.listAdminBookings(query)).resolves.toEqual(result);
+    expect(repositoryMocks.listAdminBookings).toHaveBeenCalledWith(query);
+  });
+
+  it('scopes Organizer bookings to an owned event and hides foreign events', async () => {
+    const query = {
+      page: 1,
+      pageSize: 10,
+      sortBy: 'createdAt' as const,
+      sortOrder: 'desc' as const,
+    };
+    const result = {
+      data: [],
+      meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
+    };
+    repositoryMocks.listOrganizerEventBookings.mockResolvedValue(result);
+
+    await expect(
+      bookingService.listOrganizerEventBookings('event-id', 'organizer-a', query),
+    ).resolves.toEqual(result);
+    expect(repositoryMocks.listOrganizerEventBookings).toHaveBeenCalledWith(
+      'event-id',
+      'organizer-a',
+      query,
+    );
+
+    repositoryMocks.listOrganizerEventBookings.mockResolvedValue(null);
+    await expect(
+      bookingService.listOrganizerEventBookings('foreign-event-id', 'organizer-a', query),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
   });
 
   it('returns 404 when the booking is not owned by the attendee', async () => {

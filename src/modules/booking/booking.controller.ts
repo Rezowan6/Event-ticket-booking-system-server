@@ -5,6 +5,8 @@ import type {
   CreateBookingBody,
   BookingIdParams,
   BookingListQueryParams,
+  BookingManagementListQueryParams,
+  OrganizerEventIdParams,
 } from './booking.validation.js';
 
 export class BookingController {
@@ -43,6 +45,31 @@ export class BookingController {
     sendResponse({
       res,
       message: 'Bookings fetched successfully',
+      data: result.data,
+      meta: result.meta,
+    });
+  };
+
+  listAdmin = async (req: Request, res: Response): Promise<void> => {
+    const query = req.query as unknown as BookingManagementListQueryParams;
+    const result = await bookingService.listAdminBookings(query);
+
+    sendResponse({
+      res,
+      message: 'Admin bookings fetched successfully',
+      data: result.data,
+      meta: result.meta,
+    });
+  };
+
+  listForOrganizerEvent = async (req: Request, res: Response): Promise<void> => {
+    const { eventId } = req.params as unknown as OrganizerEventIdParams;
+    const query = req.query as unknown as BookingManagementListQueryParams;
+    const result = await bookingService.listOrganizerEventBookings(eventId, req.user!.id, query);
+
+    sendResponse({
+      res,
+      message: 'Event bookings fetched successfully',
       data: result.data,
       meta: result.meta,
     });

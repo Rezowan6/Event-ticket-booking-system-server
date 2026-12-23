@@ -2,7 +2,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma.js';
 import { isPrismaError } from '../../utils/prisma.util.js';
 import { createPaginationMeta, getPaginationOffset } from '../../utils/pagination.util.js';
-import type { BookingListQuery, CreateBookingRepositoryInput } from './booking.interface.js';
+import type {
+  BookingListQuery,
+  BookingManagementListQuery,
+  CreateBookingRepositoryInput,
+} from './booking.interface.js';
 
 const bookingSelect = {
   id: true,
@@ -56,6 +60,81 @@ const bookingSelect = {
 export type BookingRecord = Prisma.BookingGetPayload<{
   select: typeof bookingSelect;
 }>;
+
+const bookingManagementSelect = {
+  ...bookingSelect,
+  buyer: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+    },
+  },
+} satisfies Prisma.BookingSelect;
+
+export type BookingManagementRecord = Prisma.BookingGetPayload<{
+  select: typeof bookingManagementSelect;
+}>;
+
+function createBookingManagementWhere(
+  query: BookingManagementListQuery,
+  eventId?: string,
+): Prisma.BookingWhereInput {
+  const andConditions: Prisma.BookingWhereInput[] = [];
+
+  if (query.search) {
+    andConditions.push({
+      OR: [
+        { bookingCode: { contains: query.search, mode: 'insensitive' } },
+        { buyer: { is: { name: { contains: query.search, mode: 'insensitive' } } } },
+        { buyer: { is: { email: { contains: query.search, mode: 'insensitive' } } } },
+        { items: { some: { eventTitleSnapshot: { contains: query.search, mode: 'insensitive' } } } },
+      ],
+    });
+  }
+
+  if (eventId) {
+    andConditions.push({
+      items: {
+        some: {
+          ticketType: {
+            is: { eventId },
+          },
+        },
+      },
+    });
+  }
+
+  return {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.paymentStatus ? { payments: { some: { status: query.paymentStatus } } } : {}),
+    ...(query.currency ? { currency: query.currency } : {}),
+    ...(query.from || query.to
+      ? {
+          createdAt: {
+            ...(query.from ? { gte: query.from } : {}),
+            ...(query.to ? { lte: query.to } : {}),
+          },
+        }
+      : {}),
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
+  };
+}
+
+function createBookingManagementOrderBy(
+  query: BookingManagementListQuery,
+): Prisma.BookingOrderByWithRelationInput[] {
+  const primary: Prisma.BookingOrderByWithRelationInput =
+    query.sortBy === 'createdAt'
+      ? { createdAt: query.sortOrder }
+      : query.sortBy === 'updatedAt'
+        ? { updatedAt: query.sortOrder }
+        : query.sortBy === 'totalAmount'
+          ? { totalAmount: query.sortOrder }
+          : { bookingCode: query.sortOrder };
+
+  return [primary, { id: 'asc' }];
+}
 
 export type CreateBookingRepositoryResult =
   | { kind: 'CREATED'; booking: BookingRecord }
@@ -343,6 +422,60 @@ export class BookingRepository {
 
       throw error;
     }
+  }
+
+  async listAdminBookings(query: BookingManagementListQuery) {
+    const where = createBookingManagementWhere(query);
+    const [data, totalItems] = await prisma.$transaction(
+      [
+        prisma.booking.findMany({
+          where,
+          select: bookingManagementSelect,
+          orderBy: createBookingManagementOrderBy(query),
+          skip: getPaginationOffset(query.page, query.pageSize),
+          take: query.pageSize,
+        }),
+        prisma.booking.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    return {
+      data,
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
+    };
+  }
+
+  async listOrganizerEventBookings(
+    eventId: string,
+    organizerId: string,
+    query: BookingManagementListQuery,
+  ) {
+    const ownedEvent = await prisma.event.findFirst({
+      where: { id: eventId, organizerId },
+      select: { id: true },
+    });
+    if (!ownedEvent) return null;
+
+    const where = createBookingManagementWhere(query, eventId);
+    const [data, totalItems] = await prisma.$transaction(
+      [
+        prisma.booking.findMany({
+          where,
+          select: bookingManagementSelect,
+          orderBy: createBookingManagementOrderBy(query),
+          skip: getPaginationOffset(query.page, query.pageSize),
+          take: query.pageSize,
+        }),
+        prisma.booking.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    return {
+      data,
+      meta: createPaginationMeta(query.page, query.pageSize, totalItems),
+    };
   }
 
   async findMyBooking(bookingId: string, buyerId: string): Promise<BookingRecord | null> {

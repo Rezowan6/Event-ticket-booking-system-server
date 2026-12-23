@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendResponse } from '../../utils/sendResponse.js';
 import { eventService } from './event.service.js';
 import type {
+  AdminEventListQueryParams,
   CreateEventBody,
   EventIdParams,
   OrganizerEventListQueryParams,
@@ -39,6 +40,18 @@ export class EventController {
     sendResponse({
       res,
       message: 'Public events fetched successfully',
+      data: result.data,
+      meta: result.meta,
+    });
+  };
+
+  listAdminEvents = async (req: Request, res: Response): Promise<void> => {
+    const query = req.query as unknown as AdminEventListQueryParams;
+    const result = await eventService.listAdminEvents(query);
+
+    sendResponse({
+      res,
+      message: 'Admin events fetched successfully',
       data: result.data,
       meta: result.meta,
     });

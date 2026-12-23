@@ -281,3 +281,102 @@ No schema migration is needed: `IssuedTicket` already contains unique `ticketCod
 ### Payment history response notes
 
 `GET /payments/me` returns the authenticated attendee's Payment records in descending creation order with bounded pagination. Each item contains the payment ID/provider/status/amount/currency/timestamps and its related booking code/status plus ticket/event snapshots. The repository always scopes through `booking.buyerId = authenticated user ID`. Provider session IDs, PaymentIntent IDs, hosted Checkout URLs, webhook secrets and raw Stripe failure messages are excluded. Booking status and payment status remain separate fields; the endpoint never infers a successful booking from a browser redirect.
+
+## 11. Server API Contract Review — Resolved Listings, Profile and Security Semantics
+
+This section is the authoritative server-side clarification for the Admin/Organizer/profile routes and the access behavior verified against the route registration. All routes below are under `/api/v1`. This section intentionally documents the current server behavior; it does not imply that the client repository has been modified.
+
+### 11.1 Admin event listing
+
+| Method | Route | Access |
+| --- | --- | --- |
+| GET | `/admin/events` | Authenticated ADMIN only; paginated event moderation list |
+
+Supported query parameters:
+
+| Parameter | Type / values | Default | Behavior |
+| --- | --- | --- | --- |
+| `search` | string, 1–100 chars | omitted | Case-insensitive search over event title, slug, description, venue, city and Organizer name/email. |
+| `status` | `EventStatus` | omitted | Exact event status filter. |
+| `category` | canonical Event category | omitted | Same lowercase category allowlist as event create/update. |
+| `organizerId` | UUID | omitted | Filter by event owner. |
+| `from` | ISO-8601 datetime with offset | omitted | Include events starting at/after this instant. |
+| `to` | ISO-8601 datetime with offset | omitted | Include events starting at/before this instant. |
+| `sortBy` | `createdAt`, `updatedAt`, `startsAt`, `title`, `status` | `createdAt` | Allowlisted primary sort field. |
+| `sortOrder` | `asc` or `desc` | `desc` | Sort direction. |
+| `page` | integer 1–10000 | `1` | Bounded offset pagination. |
+| `pageSize` | integer 1–50 | `10` | Maximum 50 rows. |
+
+Unknown query parameters and invalid values return `400 VALIDATION_ERROR`. Sorting always adds `id ASC` as a deterministic tie-breaker. The list and count use the same filters in a PostgreSQL Repeatable Read transaction. Each item returns the event's public/admin management fields, its Organizer `id` and `name`, and `_count.ticketTypes` / `_count.issuedTickets`. Admin access is read-only for this listing; event financial/booking state must be changed only through the dedicated domain workflows.
+
+### 11.2 Admin booking listing
+
+| Method | Route | Access |
+| --- | --- | --- |
+| GET | `/admin/bookings` | Authenticated ADMIN only; paginated all-booking list |
+
+Supported query parameters:
+
+| Parameter | Type / values | Default | Behavior |
+| --- | --- | --- | --- |
+| `status` | `BookingStatus` | omitted | Exact booking state. `PAYMENT_REVIEW` is a BookingStatus, not PaymentStatus. |
+| `paymentStatus` | `PaymentStatus` | omitted | Match bookings with at least one related payment in this status. |
+| `currency` | three-letter ISO currency code | omitted | Lowercase exact currency filter. |
+| `search` | string, 1–120 chars | omitted | Case-insensitive search across booking code, buyer name/email and event-title snapshot. |
+| `from` / `to` | ISO-compatible date values | omitted | Inclusive booking-created date range; `from` must not exceed `to`. |
+| `sortBy` | `createdAt`, `updatedAt`, `totalAmount`, `bookingCode` | `createdAt` | Allowlisted primary sort field. |
+| `sortOrder` | `asc` or `desc` | `desc` | Sort direction. |
+| `page` | integer 1–10000 | `1` | Bounded offset pagination. |
+| `pageSize` | integer 1–50 | `10` | Maximum 50 rows. |
+
+Unknown query parameters and invalid values return `400 VALIDATION_ERROR`. Sorting adds `id ASC` as a stable tie-breaker. Data and count use the same filter in a PostgreSQL Repeatable Read transaction. Each item returns booking identifiers/code/status/totals/currency/hold and timestamps, safe item/event snapshots, safe payment status/amount/currency/timestamps, and buyer `id`, `name`, `email`. Raw Stripe Checkout Session IDs, Stripe PaymentIntent IDs, hosted Checkout URLs, secrets and provider payloads are not returned.
+
+### 11.3 Organizer event booking/sales listing
+
+| Method | Route | Access |
+| --- | --- | --- |
+| GET | `/organizer/events/:eventId/bookings` | Authenticated ORGANIZER who owns the event only; paginated |
+
+The query filters, defaults, sort allowlist and response envelope are the same as `GET /admin/bookings`. The repository first verifies `eventId` belongs to the authenticated Organizer and scopes booking results to booking items whose ticket types belong to that event. A foreign or missing event returns non-disclosing `404 NOT_FOUND`; an attendee/Admin cannot call this Organizer endpoint. Results contain safe booking/item/payment snapshots and buyer `id`, `name`, `email`; raw Stripe identifiers and Checkout URLs are excluded. This is a booking/payment-history list; it is not interchangeable with `GET /events/:eventId/tickets`, which lists issued ticket records.
+
+### 11.4 Authenticated profile endpoints
+
+| Method | Route | Access | Request body |
+| --- | --- | --- | --- |
+| GET | `/users/me` | Authenticated active user | none |
+| PATCH | `/users/me` | Authenticated active user | `{ "name": "Updated name" }` |
+
+PATCH accepts only `name`, trimmed to 2–120 characters; unknown fields (including role, email, status and IDs) are rejected. Both endpoints return the safe profile DTO:
+
+```ts
+interface MyProfileResponse {
+  id: string;
+  name: string;
+  email: string;
+  role: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN';
+  status: 'ACTIVE' | 'BLOCKED';
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### 11.5 Ticket-type visibility and unpublished events
+
+- `GET /events/:eventId/ticket-types` is public, but returns `404` unless the event is `PUBLISHED`. For a published event it returns only active ticket types whose sales window is currently open; the endpoint is not an unpublished-event preview.
+- `GET /organizer/events/:eventId/ticket-types` requires an authenticated ORGANIZER and verifies event ownership. It returns that Organizer's event ticket types, including inactive or currently out-of-window types.
+- There is no Admin endpoint for reading ticket types on unpublished events. Admin must not call or be assumed to have access to the Organizer route. An Admin unpublished-event ticket-type inspection capability is not part of the current server API contract.
+
+### 11.6 Event cancellation authorization
+
+`POST /events/:eventId/cancel` is Organizer-only and the service/repository scope the event to the authenticated Organizer owner. ADMIN is not authorized by this route. The client must not show or call Admin cancellation unless a separately authorized server policy and route are implemented.
+
+### 11.7 Checkout DTO and Stripe identifier boundary
+
+`POST /bookings/checkout` returns `bookingId`, `bookingCode`, booking `status`, `holdExpiresAt`, HTTPS `checkoutUrl`, authoritative totals/currency, booking item snapshots, and safe payment snapshots. It never returns raw `checkoutSessionId`, `stripeCheckoutSessionId` or `stripePaymentIntentId`. The browser redirects only to the server-returned `checkoutUrl`; it uses `bookingId` for authenticated status lookup. A `session_id` query parameter on the Stripe return URL is reference/diagnostic data only and must not be copied into client API DTOs or treated as payment proof.
+
+### 11.8 CSRF and origin verification
+
+The server's `csrfProtection` middleware is an Origin/Referer same-origin check, not a synchronizer-token implementation. It prefers the request `Origin`; when Origin is absent it falls back to `Referer`. The parsed origin must exactly equal `new URL(FRONTEND_URL).origin`, and embedded URL credentials are rejected. In production, a request with neither header is rejected; development/test allow missing browser-origin metadata. A supplied `X-CSRF-Token` is not validated and must not be described as an active CSRF-token check.
+
+The middleware is registered on `POST /auth/google`, `POST /auth/refresh` and `POST /auth/logout`. Browser calls must use the configured frontend origin. Refresh requests must include credentials (`withCredentials: true` in Axios or `credentials: 'include'` in Fetch) so the HttpOnly refresh cookie is sent. CORS permitting the `X-CSRF-Token` header does not mean the server validates it.
+
