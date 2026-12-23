@@ -7,6 +7,7 @@ import { bookingRepository } from '../booking/booking.repository.js';
 import { isBookingHoldExpired } from '../booking/booking.policy.js';
 import { getStripeClient } from './gateways/stripe/stripe.client.js';
 import { stripeGateway } from './gateways/stripe/stripe.gateway.js';
+import { stripeWebhookRepository } from './gateways/stripe/stripe.webhook.repository.js';
 import { paymentRepository } from './payment.repository.js';
 import type { PaymentListQuery } from './payment.interface.js';
 
@@ -46,11 +47,6 @@ export class PaymentService {
       throw ApiError.conflict('This booking is no longer awaiting payment');
     }
 
-    if (isBookingHoldExpired(booking.holdExpiresAt, now)) {
-      await bookingRepository.expirePendingBooking(booking.id, now);
-      throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
-    }
-
     if (booking.payments.length !== 1) {
       logger.error(
         { bookingId, paymentCount: booking.payments.length },
@@ -66,6 +62,21 @@ export class PaymentService {
       payment.currency !== booking.currency
     ) {
       throw ApiError.conflict('Booking payment is not available for Checkout');
+    }
+
+    const holdExpired = isBookingHoldExpired(booking.holdExpiresAt, now);
+    const recoveringAmbiguousCheckout =
+      holdExpired &&
+      Boolean(
+        payment.checkoutCreationStartedAt &&
+          !payment.stripeCheckoutSessionId &&
+          !payment.stripeCheckoutSessionUrl &&
+          payment.checkoutExpiresAt,
+      );
+
+    if (holdExpired && !recoveringAmbiguousCheckout) {
+      await bookingRepository.expirePendingBooking(booking.id, now);
+      throw ApiError.conflict('Booking hold expired. Create a new booking to continue');
     }
 
     if (payment.stripeCheckoutSessionId || payment.stripeCheckoutSessionUrl) {
@@ -94,13 +105,15 @@ export class PaymentService {
 
     let claimedExpiry: Date | null;
     try {
-      claimedExpiry = await paymentRepository.beginCheckoutSessionCreation({
-        bookingId: booking.id,
-        buyerId,
-        paymentId: payment.id,
-        now,
-        expiresAt: candidateExpiresAt,
-      });
+      claimedExpiry = recoveringAmbiguousCheckout
+        ? payment.checkoutExpiresAt
+        : await paymentRepository.beginCheckoutSessionCreation({
+            bookingId: booking.id,
+            buyerId,
+            paymentId: payment.id,
+            now,
+            expiresAt: candidateExpiresAt,
+          });
     } catch (error) {
       if (isPrismaError(error, 'P2034')) {
         throw ApiError.serviceUnavailable(
@@ -228,6 +241,13 @@ export class PaymentService {
         stripeGateway.isDefinitiveRequestError(error)
           ? 'Stripe Checkout could not be started. The ticket reservation was released'
           : 'Stripe Checkout is temporarily unavailable. Retry this request with the same Idempotency-Key',
+      );
+    }
+
+    if (session.status !== 'open') {
+      await stripeWebhookRepository.reconcileCheckoutSession(session);
+      throw ApiError.conflict(
+        'Stripe Checkout Session is already complete or expired; booking status is being reconciled',
       );
     }
 
