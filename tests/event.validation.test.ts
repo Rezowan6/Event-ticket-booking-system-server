@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEventBodySchema,
+  publicEventListQuerySchema,
   updateEventBodySchema,
 } from '../src/modules/event/event.validation.js';
 
