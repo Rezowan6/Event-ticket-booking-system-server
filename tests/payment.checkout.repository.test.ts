@@ -49,6 +49,22 @@ describe('PaymentRepository immutable Checkout request snapshot', () => {
     );
   });
 
+  it('returns no claim when the conditional Payment update loses the race', async () => {
+    prismaMocks.updatePayment.mockResolvedValue({ count: 0 });
+
+    await expect(
+      paymentRepository.beginCheckoutSessionCreation({
+        bookingId: 'booking-id',
+        buyerId: 'buyer-id',
+        paymentId: 'payment-id',
+        now,
+        expiresAt: persistedExpiry,
+        successUrl: persistedSuccessUrl,
+        cancelUrl: persistedCancelUrl,
+      }),
+    ).resolves.toBeNull();
+  });
+
   it('preserves the first attempt time, expiry and return URLs on an idempotent retry', async () => {
     await expect(
       paymentRepository.beginCheckoutSessionCreation({
