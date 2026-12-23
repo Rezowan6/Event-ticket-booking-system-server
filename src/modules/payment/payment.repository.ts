@@ -47,6 +47,7 @@ const checkoutContextSelect = {
       stripeCheckoutSessionUrl: true,
       stripePaymentIntentId: true,
       checkoutCreationStartedAt: true,
+      checkoutExpiresAt: true,
     },
   },
 } satisfies Prisma.BookingSelect;
@@ -81,9 +82,27 @@ export class PaymentRepository {
     paymentId: string;
     now: Date;
     expiresAt: Date;
-  }): Promise<boolean> {
+  }): Promise<Date | null> {
     return prisma.$transaction(
       async (tx) => {
+        const currentPayment = await tx.payment.findUnique({
+          where: { id: input.paymentId },
+          select: {
+            status: true,
+            stripeCheckoutSessionId: true,
+            checkoutExpiresAt: true,
+          },
+        });
+
+        if (
+          !currentPayment ||
+          currentPayment.status !== 'PENDING' ||
+          currentPayment.stripeCheckoutSessionId
+        ) {
+          return null;
+        }
+
+        const checkoutExpiresAt = currentPayment.checkoutExpiresAt ?? input.expiresAt;
         const booking = await tx.booking.updateMany({
           where: {
             id: input.bookingId,
@@ -92,7 +111,7 @@ export class PaymentRepository {
             holdExpiresAt: { gt: input.now },
           },
           data: {
-            holdExpiresAt: input.expiresAt,
+            holdExpiresAt: checkoutExpiresAt,
           },
         });
 
@@ -107,10 +126,11 @@ export class PaymentRepository {
           },
           data: {
             checkoutCreationStartedAt: input.now,
+            checkoutExpiresAt,
           },
         });
 
-        return payment.count === 1;
+        return payment.count === 1 ? checkoutExpiresAt : null;
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -137,6 +157,7 @@ export class PaymentRepository {
             stripeCheckoutSessionId: input.sessionId,
             stripeCheckoutSessionUrl: input.sessionUrl,
             stripePaymentIntentId: input.paymentIntentId,
+            checkoutExpiresAt: input.expiresAt,
           },
         });
 
