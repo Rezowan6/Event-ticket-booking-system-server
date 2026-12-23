@@ -123,17 +123,7 @@ export class BookingService {
   }
 
   async cancelMyBooking(bookingId: string, buyerId: string) {
-    const result = await bookingRepository.cancelPendingBooking(bookingId, buyerId);
-
-    if (result.kind === 'NOT_FOUND') throw ApiError.notFound('Booking not found');
-    if (result.kind === 'NOT_PENDING') {
-      throw ApiError.conflict('Only a pending payment booking can be cancelled');
-    }
-    if (result.kind === 'NOT_DUE') {
-      throw ApiError.conflict('Booking cancellation could not be completed');
-    }
-
-    return result.booking;
+    return paymentService.cancelCheckoutForBooking(bookingId, buyerId);
   }
 
   expirePendingBookings(now = new Date(), batchSize = 100): Promise<number> {
