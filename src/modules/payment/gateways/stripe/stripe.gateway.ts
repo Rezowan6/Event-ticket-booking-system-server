@@ -81,6 +81,23 @@ export class StripeGateway {
     }
   }
 
+  createFullRefund(
+    paymentIntentId: string,
+    metadata: Record<string, string>,
+    idempotencyKey: string,
+  ): Promise<Stripe.Refund> {
+    return getStripeClient().refunds.create(
+      {
+        payment_intent: paymentIntentId,
+        metadata,
+      },
+      {
+        idempotencyKey,
+        maxNetworkRetries: 2,
+      },
+    );
+  }
+
   expireCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
     return getStripeClient().checkout.sessions.expire(sessionId);
   }
