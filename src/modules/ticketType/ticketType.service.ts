@@ -44,11 +44,16 @@ export class TicketTypeService {
     validateSalesWindow(salesStartAt, salesEndAt);
 
     try {
-      const result = await ticketTypeRepository.create(eventId, organizerId, {
-        ...input,
-        salesStartAt,
-        salesEndAt,
-      });
+      const createInput: CreateTicketTypeInput = {
+        name: input.name,
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        priceAmount: input.priceAmount,
+        currency: input.currency,
+        totalQuantity: input.totalQuantity,
+        ...(salesStartAt !== undefined ? { salesStartAt } : {}),
+        ...(salesEndAt !== undefined ? { salesEndAt } : {}),
+      };
+      const result = await ticketTypeRepository.create(eventId, organizerId, createInput);
       if (!result) throw ApiError.notFound('Event not found');
       if (result.kind === 'INVALID_SALES_WINDOW') {
         throw ApiError.domain('Ticket sales window must end no later than the event start');
