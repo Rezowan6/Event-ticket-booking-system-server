@@ -240,13 +240,11 @@ export class PaymentAdminRepository {
   async recordRefundProviderReference(
     bookingId: string,
     paymentId: string,
-    actorId: string,
     refundId: string,
     refundStatus: string,
   ): Promise<void> {
     const audit = await prisma.auditLog.findFirst({
       where: {
-        actorId,
         action: 'ADMIN_REFUND_REQUESTED',
         entityType: 'BOOKING',
         entityId: bookingId,
