@@ -1,5 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './configs/env.js';
+import { prisma } from './database/prisma.js';
+import { startBackgroundJobs, stopBackgroundJobs } from './jobs/backgroundJobs.js';
 import { logger } from './utils/logger.js';
 
 const app = createApp();
@@ -13,26 +15,48 @@ const server = app.listen(env.PORT, () => {
     },
     `Server listening on port ${env.PORT}`,
   );
+  startBackgroundJobs();
 });
 
-function shutdown(signal: string) {
-  logger.info({ signal }, 'Shutting down gracefully');
-  server.close((err) => {
-    if (err) {
-      logger.error({ err }, 'Error during server close');
-      process.exit(1);
-    }
-    process.exit(0);
-  });
+let shuttingDown = false;
 
-  setTimeout(() => {
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info({ signal }, 'Shutting down gracefully');
+
+  const forceExit = setTimeout(() => {
     logger.error('Forced shutdown after timeout');
     process.exit(1);
-  }, 10_000).unref();
+  }, 15_000);
+  forceExit.unref();
+
+  try {
+    await stopBackgroundJobs();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => {
+        if (error) reject(error);
+        else resolve();
+      });
+    });
+    await prisma.$disconnect();
+    clearTimeout(forceExit);
+    process.exit(0);
+  } catch (error) {
+    logger.error({ err: error, signal }, 'Graceful shutdown failed');
+    await prisma.$disconnect().catch((disconnectError: unknown) => {
+      logger.error({ err: disconnectError }, 'Prisma disconnect failed during shutdown');
+    });
+    process.exit(1);
+  }
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
 
 process.on('unhandledRejection', (reason) => {
   logger.error({ reason }, 'Unhandled rejection');
@@ -40,5 +64,5 @@ process.on('unhandledRejection', (reason) => {
 
 process.on('uncaughtException', (err) => {
   logger.error({ err }, 'Uncaught exception');
-  process.exit(1);
+  void shutdown('uncaughtException');
 });
