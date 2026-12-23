@@ -24,7 +24,7 @@ function createHarness(
   verificationError?: Error,
   clientId = 'test-google-client-id',
 ) {
-  const verifyIdToken = vi.fn(async (_options: { idToken: string; audience: string }) => {
+  const verifyIdToken = vi.fn(async () => {
     if (verificationError) {
       throw verificationError;
     }
