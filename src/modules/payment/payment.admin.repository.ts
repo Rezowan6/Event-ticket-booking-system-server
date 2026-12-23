@@ -243,15 +243,26 @@ export class PaymentAdminRepository {
     refundId: string,
     refundStatus: string,
   ): Promise<void> {
-    const audit = await prisma.auditLog.findFirst({
+    const auditRecords = await prisma.auditLog.findMany({
       where: {
         action: 'ADMIN_REFUND_REQUESTED',
         entityType: 'BOOKING',
         entityId: bookingId,
-        metadata: { path: ['paymentId'], equals: paymentId },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
       select: { id: true, metadata: true },
+    });
+
+    const audit = auditRecords.find((record) => {
+      if (
+        !record.metadata ||
+        typeof record.metadata !== 'object' ||
+        Array.isArray(record.metadata)
+      ) {
+        return false;
+      }
+      return (record.metadata as Prisma.JsonObject).paymentId === paymentId;
     });
 
     if (!audit) return;
