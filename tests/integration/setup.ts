@@ -1,15 +1,22 @@
+import dotenv from 'dotenv';
+
+// Load the dedicated integration-test environment first, then fall back to .env.
+// Existing shell/CI variables keep precedence because dotenv does not override by default.
+dotenv.config({ path: '.env.test' });
+dotenv.config();
+
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 
 if (!testDatabaseUrl) {
   throw new Error(
-    'TEST_DATABASE_URL is required for integration tests. Use a dedicated database whose name ends with _test.',
+    'TEST_DATABASE_URL is required for integration tests. Add it to .env.test (recommended) or .env. Use a dedicated PostgreSQL database whose name ends with _test.',
   );
 }
 
 let databaseName: string;
 try {
   const parsed = new URL(testDatabaseUrl);
-  databaseName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+  databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
 } catch {
   throw new Error('TEST_DATABASE_URL must be a valid PostgreSQL connection URL.');
 }
