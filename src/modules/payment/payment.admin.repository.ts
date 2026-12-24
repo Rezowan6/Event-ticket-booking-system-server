@@ -91,6 +91,14 @@ export class PaymentAdminRepository {
     const where: Prisma.PaymentWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.currency ? { currency: query.currency } : {}),
+      ...(query.minAmount !== undefined || query.maxAmount !== undefined
+        ? {
+            amount: {
+              ...(query.minAmount !== undefined ? { gte: query.minAmount } : {}),
+              ...(query.maxAmount !== undefined ? { lte: query.maxAmount } : {}),
+            },
+          }
+        : {}),
       ...(query.from || query.to
         ? {
             createdAt: {
