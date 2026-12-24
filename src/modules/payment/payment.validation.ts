@@ -7,4 +7,17 @@ export const paymentListQuerySchema = z
   })
   .strict();
 
+export const checkoutReturnQuerySchema = z
+  .object({
+    bookingId: z.string().uuid(),
+    sessionId: z
+      .string()
+      .min(10)
+      .max(255)
+      .regex(/^cs_(test|live)_[A-Za-z0-9]+$/),
+  })
+  .strict();
+
 export type PaymentListQueryParams = z.infer<typeof paymentListQuerySchema>;
+
+export type CheckoutReturnQueryParams = z.infer<typeof checkoutReturnQuerySchema>;

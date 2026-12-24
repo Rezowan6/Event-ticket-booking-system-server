@@ -5,7 +5,7 @@ import { authorize } from '../../middlewares/authorize.middleware.js';
 import { asyncHandler } from '../../middlewares/asyncHandler.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { paymentController } from './payment.controller.js';
-import { paymentListQuerySchema } from './payment.validation.js';
+import { checkoutReturnQuerySchema, paymentListQuerySchema } from './payment.validation.js';
 import { paymentAdminController } from './payment.admin.controller.js';
 import {
   adminBookingIdParamsSchema,
@@ -14,7 +14,18 @@ import {
 } from './payment.admin.validation.js';
 
 const paymentRoutes = Router();
+
 const adminPaymentRoutes = Router();
+
+// Public route: Stripe session verification.
+// No login required, but the server verifies the real Stripe session.
+paymentRoutes.get(
+  '/payments/checkout-return',
+  validate({
+    query: checkoutReturnQuerySchema,
+  }),
+  asyncHandler(paymentController.getCheckoutReturn),
+);
 
 paymentRoutes.get(
   '/payments/me',

@@ -24,6 +24,124 @@ export class PaymentService {
     return paymentRepository.listMine(buyerId, query);
   }
 
+  /**
+   * Public checkout return verification.
+   *
+   * Security:
+   * 1. Booking ID and Stripe session ID must exist in our database.
+   * 2. Retrieve the session directly from Stripe.
+   * 3. Verify Stripe metadata, amount, currency and mode.
+   * 4. Reconcile payment using existing webhook processing logic.
+   * 5. Return only minimal public booking status.
+   */
+  async getCheckoutReturnStatus(bookingId: string, sessionId: string) {
+    const payment = await paymentRepository.findCheckoutReturnContext(bookingId, sessionId);
+
+    if (!payment) {
+      throw ApiError.notFound('Checkout result not found');
+    }
+
+    const now = new Date();
+
+    // Do not repeatedly call Stripe on every browser poll.
+    // Recheck at most once every 15 seconds while payment is pending.
+    const needsStripeVerification =
+      payment.status === 'PENDING' &&
+      (!payment.stripeReconciledAt ||
+        now.getTime() - payment.stripeReconciledAt.getTime() >= 15_000);
+
+    if (needsStripeVerification) {
+      let session: Stripe.Checkout.Session;
+
+      try {
+        session = await stripeGateway.retrieveCheckoutSession(sessionId);
+      } catch (error) {
+        logger.error(
+          {
+            err: error,
+            bookingId,
+          },
+          'Unable to retrieve Stripe Checkout Session for return verification',
+        );
+
+        throw ApiError.serviceUnavailable(
+          'Payment verification is temporarily unavailable. Please retry shortly.',
+        );
+      }
+
+      // Never trust bookingId or payment status from browser.
+      // Verify the actual session returned by Stripe.
+      const sessionMatches =
+        session.id === sessionId &&
+        session.metadata?.bookingId === bookingId &&
+        session.metadata?.paymentId === payment.id &&
+        session.client_reference_id === bookingId &&
+        session.mode === 'payment' &&
+        session.livemode === (env.STRIPE_MODE === 'live') &&
+        session.amount_total === payment.amount &&
+        (session.currency ?? '').toLowerCase() === payment.currency.toLowerCase();
+
+      if (!sessionMatches) {
+        logger.warn(
+          {
+            bookingId,
+            sessionMode: session.mode,
+          },
+          'Stripe Checkout return session did not match local payment',
+        );
+
+        throw ApiError.notFound('Checkout result not found');
+      }
+
+      // Reuse the existing trusted Stripe reconciliation pipeline.
+      // Redirecting to success never directly confirms a booking.
+      if (session.status === 'complete' || session.status === 'expired') {
+        const result = await stripeWebhookRepository.reconcileCheckoutSession(session, now);
+
+        if (
+          result.outcome === 'PAYLOAD_MISMATCH' ||
+          result.outcome === 'MODE_MISMATCH' ||
+          result.outcome === 'PAYMENT_NOT_FOUND'
+        ) {
+          logger.error(
+            {
+              bookingId,
+              outcome: result.outcome,
+            },
+            'Stripe checkout return reconciliation failed',
+          );
+
+          throw ApiError.serviceUnavailable(
+            'Payment could not be safely reconciled. Please contact support.',
+          );
+        }
+      }
+
+      // Prevent excessive Stripe API requests from the polling client.
+      await paymentRepository.markStripeReconciled(
+        payment.id,
+        now,
+        new Date(now.getTime() + 15_000),
+      );
+    }
+
+    // Fetch the latest state after reconciliation.
+    const latest = await paymentRepository.findCheckoutReturnContext(bookingId, sessionId);
+
+    if (!latest) {
+      throw ApiError.notFound('Checkout result not found');
+    }
+
+    return {
+      bookingId: latest.booking.id,
+      bookingCode: latest.booking.bookingCode,
+      status: latest.booking.status,
+      totalAmount: latest.booking.totalAmount,
+      currency: latest.booking.currency,
+      paymentStatus: latest.status,
+    };
+  }
+
   assertConfigured(): void {
     getStripeClient();
 

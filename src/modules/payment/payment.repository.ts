@@ -156,6 +156,38 @@ export class PaymentRepository {
     });
   }
 
+  /**
+   * Return only minimal, non-sensitive booking details.
+   * The Stripe Checkout Session must match both bookingId and sessionId.
+   */
+  findCheckoutReturnContext(bookingId: string, sessionId: string) {
+    return prisma.payment.findFirst({
+      where: {
+        bookingId,
+        stripeCheckoutSessionId: sessionId,
+        provider: 'stripe',
+      },
+
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        currency: true,
+        stripeReconciledAt: true,
+
+        booking: {
+          select: {
+            id: true,
+            bookingCode: true,
+            status: true,
+            totalAmount: true,
+            currency: true,
+          },
+        },
+      },
+    });
+  }
+
   async beginCheckoutSessionCreation(input: {
     bookingId: string;
     buyerId: string;
