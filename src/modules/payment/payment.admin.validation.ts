@@ -12,11 +12,17 @@ export const adminPaymentListQuerySchema = z
       .toLowerCase()
       .regex(/^[a-z]{3}$/)
       .optional(),
+    minAmount: z.coerce.number().int().min(0).max(2_147_483_647).optional(),
+    maxAmount: z.coerce.number().int().min(0).max(2_147_483_647).optional(),
     search: z.string().trim().min(1).max(120).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
   })
   .strict()
+  .refine(
+    (value) => value.minAmount === undefined || value.maxAmount === undefined || value.minAmount <= value.maxAmount,
+    { message: 'minAmount must be less than or equal to maxAmount', path: ['minAmount'] },
+  )
   .refine((value) => !value.from || !value.to || value.from <= value.to, {
     message: 'from must be earlier than or equal to to',
     path: ['from'],
