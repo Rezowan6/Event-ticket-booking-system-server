@@ -20,7 +20,10 @@ export const adminPaymentListQuerySchema = z
   })
   .strict()
   .refine(
-    (value) => value.minAmount === undefined || value.maxAmount === undefined || value.minAmount <= value.maxAmount,
+    (value) =>
+      value.minAmount === undefined ||
+      value.maxAmount === undefined ||
+      value.minAmount <= value.maxAmount,
     { message: 'minAmount must be less than or equal to maxAmount', path: ['minAmount'] },
   )
   .refine((value) => !value.from || !value.to || value.from <= value.to, {

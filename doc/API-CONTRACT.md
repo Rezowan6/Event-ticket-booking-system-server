@@ -175,17 +175,17 @@ Refund initiation claims the Booking and Payment state in one Serializable trans
 
 ## 7. Dashboard and Admin
 
-| Method | Route                                       | Access                                                                   |
-| ------ | ------------------------------------------- | ------------------------------------------------------------------------ |
-| GET    | `/dashboard/me`                             | Authenticated; scoped to current role                                    |
-| GET    | `/admin/users`                              | Admin; search/filter/sort/pagination                                     |
-| PATCH  | `/admin/users/:userId/role`                 | Admin; audit + last-admin guard                                          |
-| PATCH  | `/admin/users/:userId/status`               | Admin; block/unblock + session revoke                                    |
-| GET    | `/admin/events`                             | Admin, paginated                                                         |
-| GET    | `/admin/bookings`                           | Admin, paginated                                                         |
+| Method | Route                                       | Access                                                                                                                                    |
+| ------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/dashboard/me`                             | Authenticated; scoped to current role                                                                                                     |
+| GET    | `/admin/users`                              | Admin; search/filter/sort/pagination                                                                                                      |
+| PATCH  | `/admin/users/:userId/role`                 | Admin; audit + last-admin guard                                                                                                           |
+| PATCH  | `/admin/users/:userId/status`               | Admin; block/unblock + session revoke                                                                                                     |
+| GET    | `/admin/events`                             | Admin, paginated                                                                                                                          |
+| GET    | `/admin/bookings`                           | Admin, paginated                                                                                                                          |
 | GET    | `/admin/payments`                           | Admin; filter by `status`, `currency`, `minAmount`, `maxAmount`, `search`, `from`, `to`; amount bounds are integer minor units; paginated |
-| GET    | `/admin/bookings/:bookingId/payment-review` | Admin; `PAYMENT_REVIEW` booking detail without raw Stripe identifiers    |
-| POST   | `/admin/bookings/:bookingId/refund`         | Admin, eligible full refund                                              |
+| GET    | `/admin/bookings/:bookingId/payment-review` | Admin; `PAYMENT_REVIEW` booking detail without raw Stripe identifiers                                                                     |
+| POST   | `/admin/bookings/:bookingId/refund`         | Admin, eligible full refund                                                                                                               |
 
 Revenue includes captured successful payments only; refunds and multi-currency values are separated. Organizer data is scoped to that organizer's events.
 
