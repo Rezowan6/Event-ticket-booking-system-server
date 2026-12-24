@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -83,30 +83,8 @@ jobs:
       - name: ESLint
         run: npm run lint
 
-      - name: Format repository and commit changes in reviewable batches
-        run: |
-          npx prettier --write .
-          mapfile -t changed_files < <(git diff --name-only)
-
-          if [ "${#changed_files[@]}" -eq 0 ]; then
-            echo "Repository formatting is already clean."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          total_files="${#changed_files[@]}"
-          batch_number=1
-
-          for ((start = 0; start < total_files; start += 8)); do
-            batch=("${changed_files[@]:start:8}")
-            git add -- "${batch[@]}"
-            git commit -m "style(format): normalize repository files batch ${batch_number}"
-            batch_number=$((batch_number + 1))
-          done
-
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Format verification
+        run: npx prettier --write .
 
       - name: Prettier check
         run: npm run format:check
