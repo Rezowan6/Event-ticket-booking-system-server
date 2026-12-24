@@ -183,7 +183,7 @@ Refund initiation claims the Booking and Payment state in one Serializable trans
 | PATCH  | `/admin/users/:userId/status`               | Admin; block/unblock + session revoke                                    |
 | GET    | `/admin/events`                             | Admin, paginated                                                         |
 | GET    | `/admin/bookings`                           | Admin, paginated                                                         |
-| GET    | `/admin/payments`                           | Admin; filter by `status`, `currency`, `search`, `from`, `to`; paginated |
+| GET    | `/admin/payments`                           | Admin; filter by `status`, `currency`, `minAmount`, `maxAmount`, `search`, `from`, `to`; amount bounds are integer minor units; paginated |
 | GET    | `/admin/bookings/:bookingId/payment-review` | Admin; `PAYMENT_REVIEW` booking detail without raw Stripe identifiers    |
 | POST   | `/admin/bookings/:bookingId/refund`         | Admin, eligible full refund                                              |
 
