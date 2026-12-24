@@ -46,4 +46,20 @@ describe('Admin payment validation', () => {
       }).success,
     ).toBe(true);
   });
+  it('accepts bounded minor-unit amount filters', () => {
+    const result = adminPaymentListQuerySchema.safeParse({ minAmount: '500', maxAmount: '25000' });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toMatchObject({ minAmount: 500, maxAmount: 25000 });
+  });
+
+  it('rejects negative, fractional, oversized and reversed amount filters', () => {
+    for (const query of [
+      { minAmount: -1 },
+      { maxAmount: 1.5 },
+      { minAmount: 2_147_483_648 },
+      { minAmount: 1000, maxAmount: 999 },
+    ]) {
+      expect(adminPaymentListQuerySchema.safeParse(query).success).toBe(false);
+    }
+  });
 });
