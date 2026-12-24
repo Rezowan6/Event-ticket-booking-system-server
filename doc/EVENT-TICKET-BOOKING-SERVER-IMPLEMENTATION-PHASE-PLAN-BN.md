@@ -1224,7 +1224,7 @@ HTTP status policy: malformed request/Zod validation `400 VALIDATION_ERROR`; una
 - Attendee booking metrics।
 - Organizer own-event counts/sales/revenue।
 - Admin global user/event/booking/payment stats।
-- Admin payment list/search/filter/status/date range/pagination।
+- Admin payment list/search/filter/status/date range/pagination; `minAmount`/`maxAmount` integer minor-unit bounds with reversed-range validation।
 - `PAYMENT_REVIEW` booking detail এবং `POST /admin/bookings/:bookingId/refund` full-refund action; refund webhook না আসা পর্যন্ত status `REFUND_PENDING` থাকবে।
 - Currency-wise totals এবং gross/refund/net label।
 - Query performance এবং index review।
