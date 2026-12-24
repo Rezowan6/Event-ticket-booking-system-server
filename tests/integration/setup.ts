@@ -16,7 +16,7 @@ if (!testDatabaseUrl) {
 let databaseName: string;
 try {
   const parsed = new URL(testDatabaseUrl);
-  databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
+  databaseName = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).join('/'));
 } catch {
   throw new Error('TEST_DATABASE_URL must be a valid PostgreSQL connection URL.');
 }
