@@ -13,8 +13,8 @@ A modular-monolith REST API for an event ticket booking platform. Organizers pub
 | Live frontend | [Event Ticket Booking System](https://event-ticket-booking-system-client.vercel.app) |
 | Frontend repository | [Rezowan6/Event-ticket-booking-system-client](https://github.com/Rezowan6/Event-ticket-booking-system-client) |
 | Backend repository | [Rezowan6/Event-ticket-booking-system-server](https://github.com/Rezowan6/Event-ticket-booking-system-server) |
-| Backend API | **Pending deployment documentation.** The production deployment is covered by Phase 17; add the deployed base URL here after verifying it. |
-| Health endpoint | \`<BACKEND_BASE_URL>/health\` (available after deployment) |
+| Backend API base URL | [https://event-ticket-booking-system-server.onrender.com/api/v1](https://event-ticket-booking-system-server.onrender.com/api/v1) |
+| Backend health endpoint | [https://event-ticket-booking-system-server.onrender.com/health](https://event-ticket-booking-system-server.onrender.com/health) |
 
 The frontend URL above is the project URL supplied for this application. A backend production URL is intentionally not guessed or fabricated.
 
@@ -366,7 +366,7 @@ Before exposing the API:
 - Set up database backups, log monitoring, and an operational process for failed/dead notification outbox records.
 - Verify health, CORS, refresh-cookie behavior, webhook delivery, and restart/shutdown behavior before calling the deployment complete.
 
-**Deployment status:** This repository does not currently document a verified production backend URL. Add the real API base URL and health URL to the Project Links table only after Phase 17 deployment and smoke tests have succeeded.
+**Deployment status:** The project owner has provided the Render backend URL above. The README records its API base and health endpoint. Runtime availability, database readiness, deployed CORS/refresh-cookie behavior, and Stripe webhook delivery should still be smoke-tested before claiming that every Phase 17 operational acceptance check has passed.
 
 ## Known Limitations and Scope
 
@@ -375,7 +375,7 @@ Before exposing the API:
 - The server returns a secure \`qrPayload\`; QR image rendering is a client-side presentation responsibility. Ticket bearer codes must not be logged or exposed in organizer ticket-list responses.
 - Email delivery depends on valid Resend credentials and a verified sender domain. With background jobs enabled in production, both email variables must be configured.
 - Notification retries are bounded. Exhausted/dead outbox records require operator review rather than indefinite automatic retries.
-- The live backend deployment URL is pending Phase 17 verification.
+- The Render backend URL is published as [https://event-ticket-booking-system-server.onrender.com](https://event-ticket-booking-system-server.onrender.com); operational health, database connectivity, CORS/refresh-cookie behavior, and Stripe webhook delivery should be verified independently.
 
 ## Documentation
 
